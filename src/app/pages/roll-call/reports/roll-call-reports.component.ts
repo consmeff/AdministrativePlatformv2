@@ -103,6 +103,7 @@ export class RollCallReportsComponent {
     { label: 'All marks', value: null },
     { label: 'Present', value: 'present' },
     { label: 'Absent', value: 'absent' },
+    { label: 'Excused', value: 'excused' },
   ];
 
   readonly view = signal<ReportView>('absentees');
@@ -222,10 +223,10 @@ export class RollCallReportsComponent {
     this.load$.next();
   }
 
+  /** Present out of those expected to sleep in: excused students don't count. */
   attendanceRate(night: NightRollCall): number {
-    return night.expected_count
-      ? night.present_count / night.expected_count
-      : 0;
+    const due = night.expected_count - (night.excused_count ?? 0);
+    return due > 0 ? Math.min(1, night.present_count / due) : 0;
   }
 
   private request(): Observable<unknown> {

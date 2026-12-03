@@ -9,7 +9,9 @@ import { PermissionService } from '../../services/permission.service';
 import {
   APP_PERMISSIONS,
   AppPermission,
+  EXEAT_PERMISSIONS,
   EXPENSE_VIEW_PERMISSIONS,
+  HOSTEL_VIEW_PERMISSIONS,
   INCOME_VIEW_PERMISSIONS,
   ROLL_CALL_MODULE_PERMISSIONS,
   ROLL_CALL_VIEW_PERMISSIONS,
@@ -89,11 +91,29 @@ const HOSTELS_MENU_ITEM: SidebarMenuItem = {
   label: 'Hostels',
   iconClass: 'bi bi-building',
   route: '/pages/hostels',
-  permissions: [APP_PERMISSIONS.MANAGE_HOSTELS],
+  permissions: HOSTEL_VIEW_PERMISSIONS,
   children: [
     { label: 'Halls & Rooms', route: '/pages/hostels/halls' },
     { label: 'Allocations', route: '/pages/hostels/allocations' },
+    { label: 'Move Requests', route: '/pages/hostels/reallocations' },
+    {
+      label: 'Uploads',
+      route: '/pages/hostels/uploads',
+      permissions: [APP_PERMISSIONS.MANAGE_HOSTELS],
+    },
+    {
+      label: 'Random Assignment',
+      route: '/pages/hostels/random',
+      permissions: [APP_PERMISSIONS.MANAGE_HOSTELS],
+    },
   ],
+};
+
+const EXEATS_MENU_ITEM: SidebarMenuItem = {
+  label: 'Exeats',
+  iconClass: 'bi bi-door-open',
+  route: '/pages/exeats',
+  permissions: EXEAT_PERMISSIONS,
 };
 
 const ROLL_CALL_MENU_ITEM: SidebarMenuItem = {
@@ -192,6 +212,7 @@ export class SidebarComponent {
           ],
         },
         HOSTELS_MENU_ITEM,
+        EXEATS_MENU_ITEM,
         ROLL_CALL_MENU_ITEM,
       ],
     },

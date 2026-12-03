@@ -40,10 +40,26 @@ export const APP_PERMISSIONS = {
   MANAGE_NIGHT_ROLL_CALL: 'Manage night roll call',
   VIEW_NIGHT_ROLL_CALL_REPORTS: 'View night roll call reports',
   ENROLL_STUDENT_FINGERPRINTS: 'Enroll student fingerprints',
-  // Proposed: halls, rooms, beds and allocations. Rename here if the backend
-  // settles on a different string.
-  MANAGE_HOSTELS: 'Manage hostels',
+  // Hostels, allocation and exeat (see angular-hostel-guide.md).
+  MANAGE_HOSTELS: 'Manage hostels and allocations',
+  VIEW_HOSTELS: 'View hostels and allocations',
+  APPROVE_EXEATS: 'Approve exeat requests',
+  VIEW_EXEATS: 'View exeat requests',
+  SIGN_EXEATS: 'Sign students out/in on exeat',
 } as const;
+
+/** Read hall, allocation and reallocation lists. */
+export const HOSTEL_VIEW_PERMISSIONS: AppPermission[] = [
+  APP_PERMISSIONS.MANAGE_HOSTELS,
+  APP_PERMISSIONS.VIEW_HOSTELS,
+];
+
+/** Any exeat permission opens the exeat screens. */
+export const EXEAT_PERMISSIONS: AppPermission[] = [
+  APP_PERMISSIONS.APPROVE_EXEATS,
+  APP_PERMISSIONS.VIEW_EXEATS,
+  APP_PERMISSIONS.SIGN_EXEATS,
+];
 
 /** Open, close and scan tonight's roll call. */
 export const ROLL_CALL_TAKE_PERMISSIONS: AppPermission[] = [
@@ -114,13 +130,14 @@ const PROVOST_DEFAULT_PERMISSIONS: AppPermission[] = [
 ];
 
 /**
- * The night roll call and hostel modules for admin users while the backend
- * issues no permissions. Admins run the whole module, so they get all of it;
- * once real permissions arrive, they replace this.
+ * The night roll call, hostel and exeat modules for admin users while the
+ * backend issues no permissions. Admins run these modules, so they get all
+ * of them; once real permissions arrive, they replace this.
  */
 const ADMIN_DEFAULT_PERMISSIONS: AppPermission[] = [
   ...ROLL_CALL_MODULE_PERMISSIONS,
-  APP_PERMISSIONS.MANAGE_HOSTELS,
+  ...HOSTEL_VIEW_PERMISSIONS,
+  ...EXEAT_PERMISSIONS,
 ];
 
 /**

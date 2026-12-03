@@ -63,7 +63,7 @@ describe('PermissionService', () => {
     expect(service.grantedPermissions()).toEqual([]);
   });
 
-  it('grants an admin the roll call and hostel modules with no permissions', () => {
+  it('grants an admin the roll call, hostel and exeat modules with no permissions', () => {
     service.setFromLogin([], [], 'Admin');
 
     expect(service.has(APP_PERMISSIONS.TAKE_NIGHT_ROLL_CALL)).toBeTrue();
@@ -73,6 +73,8 @@ describe('PermissionService', () => {
     ).toBeTrue();
     expect(service.has(APP_PERMISSIONS.ENROLL_STUDENT_FINGERPRINTS)).toBeTrue();
     expect(service.has(APP_PERMISSIONS.MANAGE_HOSTELS)).toBeTrue();
+    expect(service.has(APP_PERMISSIONS.APPROVE_EXEATS)).toBeTrue();
+    expect(service.has(APP_PERMISSIONS.SIGN_EXEATS)).toBeTrue();
   });
 
   it('lets an admin’s issued permissions replace the fallback', () => {

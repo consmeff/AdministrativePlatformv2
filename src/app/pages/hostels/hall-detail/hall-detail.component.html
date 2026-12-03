@@ -5,7 +5,14 @@
 
   <div class="list-head">
     <div>
-      <h3 class="title-small">{{ hall()?.name ?? "Hall" }}</h3>
+      <h3 class="title-small">
+        {{ hall()?.name ?? "Hall" }}
+        @if (hall(); as h) {
+          <span class="gender-badge" [attr.data-gender]="h.gender ?? 'Mixed'">
+            {{ genderLabel(h.gender) }}
+          </span>
+        }
+      </h3>
       @if (hall(); as h) {
         <p class="body-small subtitle">
           {{ h.number_of_rooms }} rooms · {{ h.occupied_beds }} of
@@ -22,13 +29,15 @@
       >
         Allocations
       </app-button>
-      <app-button
-        variant="primary"
-        iconClass="bi bi-plus-lg"
-        (buttonClick)="openCreate()"
-      >
-        Add Room
-      </app-button>
+      @if (canManage) {
+        <app-button
+          variant="primary"
+          iconClass="bi bi-plus-lg"
+          (buttonClick)="openCreate()"
+        >
+          Add Room
+        </app-button>
+      }
     </div>
   </div>
 
@@ -79,24 +88,26 @@
             >
               <i class="bi bi-grid-3x2-gap"></i>
             </button>
-            <button
-              type="button"
-              class="icon-btn"
-              title="Change bed count"
-              [attr.aria-label]="'Change bed count for room ' + row.room_number"
-              (click)="openResize(row)"
-            >
-              <i class="bi bi-arrows-angle-expand"></i>
-            </button>
-            <button
-              type="button"
-              class="icon-btn danger"
-              title="Delete"
-              [attr.aria-label]="'Delete room ' + row.room_number"
-              (click)="askDelete(row)"
-            >
-              <i class="bi bi-trash"></i>
-            </button>
+            @if (canManage) {
+              <button
+                type="button"
+                class="icon-btn"
+                title="Edit room"
+                [attr.aria-label]="'Edit room ' + row.room_number"
+                (click)="openResize(row)"
+              >
+                <i class="bi bi-pencil"></i>
+              </button>
+              <button
+                type="button"
+                class="icon-btn danger"
+                title="Delete"
+                [attr.aria-label]="'Delete room ' + row.room_number"
+                (click)="askDelete(row)"
+              >
+                <i class="bi bi-trash"></i>
+              </button>
+            }
           </div>
         </td>
       </tr>
@@ -111,7 +122,7 @@
   </p-table>
 </section>
 
-<!-- Add room / change bed count / delete -->
+<!-- Add room / edit room / delete -->
 <p-dialog
   [visible]="
     dialog() === 'create' || dialog() === 'resize' || dialog() === 'delete'
@@ -130,7 +141,7 @@
           Add room
         }
         @case ("resize") {
-          Room {{ target()?.room_number }}: bed count
+          Edit room {{ target()?.room_number }}
         }
         @default {
           Delete room {{ target()?.room_number }}?
@@ -170,6 +181,15 @@
     @case ("resize") {
       <div class="app-modal-content">
         <label class="app-modal-field">
+          <span class="label-small app-modal-label">Room number</span>
+          <input
+            class="app-modal-input"
+            type="text"
+            maxlength="30"
+            [(ngModel)]="formRoomNumber"
+          />
+        </label>
+        <label class="app-modal-field">
           <span class="label-small app-modal-label">Beds in this room</span>
           <input
             class="app-modal-input"
@@ -179,8 +199,8 @@
             [(ngModel)]="formBedCount"
           />
           <small class="body-xs hint">
-            Adds or removes beds in this room only. Removing fails if too many
-            beds are occupied.
+            Adds or removes beds in this room only. Shrinking removes free beds
+            only.
           </small>
         </label>
       </div>
@@ -217,7 +237,7 @@
         @case ("resize") {
           <app-button
             variant="primary"
-            [disabled]="saving() || formBedCount === target()?.bed_count"
+            [disabled]="saving() || !editChanged"
             [fullWidth]="true"
             (buttonClick)="saveResize()"
           >
@@ -255,7 +275,7 @@
         Room {{ target()?.room_number }}: beds
       </h2>
       <p class="body-small app-modal-subtitle">
-        A bed out of service can’t be allocated. An occupied bed can’t be
+        A bed out of service is never allocated. An occupied bed can’t be
         deleted.
       </p>
     </div>
@@ -301,7 +321,9 @@
                 [text]="bedStatus(bed).text"
               />
               <span class="spacer"></span>
-              @if (confirmDeleteBed() === bed.id) {
+              @if (!canManage) {
+                <!-- View only -->
+              } @else if (confirmDeleteBed() === bed.id) {
                 <button
                   type="button"
                   class="link-btn danger body-small"
@@ -359,45 +381,47 @@
       </ul>
     }
 
-    <div class="add-beds">
-      <span class="label-small app-modal-label">Add beds</span>
-      <div class="add-row">
-        <select
-          class="app-modal-input mode"
-          [(ngModel)]="addMode"
-          aria-label="How to add beds"
-        >
-          <option value="count">Next numbers</option>
-          <option value="named">Named bed</option>
-        </select>
-        @if (addMode === "count") {
-          <input
-            class="app-modal-input"
-            type="number"
-            min="1"
-            max="20"
-            aria-label="How many beds"
-            [(ngModel)]="addCount"
-          />
-        } @else {
-          <input
-            class="app-modal-input"
-            type="text"
-            maxlength="20"
-            placeholder="e.g. 4A"
-            aria-label="Bed number"
-            [(ngModel)]="addBedNumber"
-          />
-        }
-        <app-button
-          variant="primary"
-          [disabled]="adding() || !addValid"
-          (buttonClick)="addBeds()"
-        >
-          {{ adding() ? "Adding…" : "Add" }}
-        </app-button>
+    @if (canManage) {
+      <div class="add-beds">
+        <span class="label-small app-modal-label">Add beds</span>
+        <div class="add-row">
+          <select
+            class="app-modal-input mode"
+            [(ngModel)]="addMode"
+            aria-label="How to add beds"
+          >
+            <option value="count">Next numbers</option>
+            <option value="named">Named bed</option>
+          </select>
+          @if (addMode === "count") {
+            <input
+              class="app-modal-input"
+              type="number"
+              min="1"
+              max="20"
+              aria-label="How many beds"
+              [(ngModel)]="addCount"
+            />
+          } @else {
+            <input
+              class="app-modal-input"
+              type="text"
+              maxlength="20"
+              placeholder="e.g. 4A"
+              aria-label="Bed number"
+              [(ngModel)]="addBedNumber"
+            />
+          }
+          <app-button
+            variant="primary"
+            [disabled]="adding() || !addValid"
+            (buttonClick)="addBeds()"
+          >
+            {{ adding() ? "Adding…" : "Add" }}
+          </app-button>
+        </div>
       </div>
-    </div>
+    }
   </div>
 
   <ng-template pTemplate="footer">

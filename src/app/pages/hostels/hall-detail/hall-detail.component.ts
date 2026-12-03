@@ -6,13 +6,15 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { Observable, catchError, finalize, of } from 'rxjs';
+import { APP_PERMISSIONS } from '../../../constants/permissions.constants';
 import { NotificationService } from '../../../services/notification.service';
+import { PermissionService } from '../../../services/permission.service';
 import { ButtonComponent } from '../../../widgets/button/button.component';
 import { SearchInputComponent } from '../../../widgets/search-input/search-input.component';
 import { StatusIndicatorComponent } from '../../../widgets/status-indicator/status-indicator.component';
 import { HostelApiService } from '../hostel-api.service';
 import { Hall, HostelBed, Room } from '../hostel-api.types';
-import { occupancy } from '../hostel.utils';
+import { genderLabel, occupancy } from '../hostel.utils';
 
 type RoomDialog = 'create' | 'resize' | 'delete' | 'beds';
 
@@ -40,6 +42,10 @@ export class HallDetailComponent {
 
   readonly hallId = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
   readonly occupancy = occupancy;
+  readonly genderLabel = genderLabel;
+  readonly canManage = inject(PermissionService).has(
+    APP_PERMISSIONS.MANAGE_HOSTELS,
+  );
 
   readonly hall = signal<Hall | null>(null);
   readonly rooms = signal<Room[]>([]);
@@ -88,6 +94,7 @@ export class HallDetailComponent {
 
   openResize(room: Room): void {
     this.target.set(room);
+    this.formRoomNumber = room.room_number;
     this.formBedCount = room.bed_count;
     this.dialog.set('resize');
   }
@@ -136,14 +143,36 @@ export class HallDetailComponent {
     );
   }
 
+  get editChanged(): boolean {
+    const room = this.target();
+    if (!room) {
+      return false;
+    }
+    const number = this.formRoomNumber.trim();
+    return (
+      (number.length > 0 && number !== room.room_number) ||
+      (Number.isInteger(this.formBedCount) &&
+        this.formBedCount >= 0 &&
+        this.formBedCount !== room.bed_count)
+    );
+  }
+
   saveResize(): void {
     const room = this.target();
-    if (!room || this.saving() || this.formBedCount < 0) {
+    if (!room || this.saving() || !this.editChanged) {
       return;
     }
+    const number = this.formRoomNumber.trim();
     this.run(
-      this.api.resizeRoom(room.id, this.formBedCount),
-      `Room ${room.room_number} now has ${this.formBedCount} beds.`,
+      this.api.updateRoom(room.id, {
+        ...(number && number !== room.room_number
+          ? { room_number: number }
+          : {}),
+        ...(this.formBedCount !== room.bed_count
+          ? { bed_count: this.formBedCount }
+          : {}),
+      }),
+      `Room ${number || room.room_number} updated.`,
     );
   }
 

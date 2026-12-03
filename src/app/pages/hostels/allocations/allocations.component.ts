@@ -11,7 +11,18 @@ import { DialogModule } from 'primeng/dialog';
 import { PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { Subject, catchError, finalize, of, switchMap } from 'rxjs';
+import {
+  Subject,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  finalize,
+  of,
+  switchMap,
+} from 'rxjs';
+import { APP_PERMISSIONS } from '../../../constants/permissions.constants';
+import { PermissionService } from '../../../services/permission.service';
+import { SearchInputComponent } from '../../../widgets/search-input/search-input.component';
 import { NotificationService } from '../../../services/notification.service';
 import {
   StudentLookupService,
@@ -58,6 +69,7 @@ function toOption(student: StudentRef): StudentOption {
     ButtonComponent,
     StatusIndicatorComponent,
     BedPickerComponent,
+    SearchInputComponent,
   ],
   templateUrl: './allocations.component.html',
   styleUrl: './allocations.component.scss',
@@ -71,7 +83,12 @@ export class AllocationsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload$ = new Subject<void>();
 
+  private readonly keyword$ = new Subject<string>();
+  readonly canManage = inject(PermissionService).has(
+    APP_PERMISSIONS.MANAGE_HOSTELS,
+  );
   readonly pageSize = PAGE_SIZE;
+  readonly keyword = signal('');
   readonly studentRefLabel = studentRefLabel;
 
   readonly halls = signal<Hall[]>([]);
@@ -87,7 +104,7 @@ export class AllocationsComponent {
   filterActive: ActiveFilter = 'active';
   readonly activeOptions: { label: string; value: ActiveFilter }[] = [
     { label: 'Current', value: 'active' },
-    { label: 'Ended', value: 'ended' },
+    { label: 'Vacated', value: 'ended' },
     { label: 'All', value: 'all' },
   ];
 
@@ -142,6 +159,7 @@ export class AllocationsComponent {
             .listAllocations({
               hostel: this.filterHall ?? undefined,
               room: this.filterRoom ?? undefined,
+              keyword: this.keyword().trim(),
               is_active:
                 this.filterActive === 'all'
                   ? undefined
@@ -161,10 +179,23 @@ export class AllocationsComponent {
         this.total.set(page?.total ?? 0);
       });
 
+    this.keyword$
+      .pipe(
+        debounceTime(400),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.resetToFirstPage());
+
     this.reload$.next();
   }
 
   /* ---------- Filters ---------- */
+
+  onKeywordChange(term: string): void {
+    this.keyword.set(term);
+    this.keyword$.next(term.trim());
+  }
 
   onHallFilterChange(): void {
     this.filterRoom = null;
@@ -348,7 +379,7 @@ export class AllocationsComponent {
       .subscribe({
         next: () => {
           this.notification.success(
-            target.is_active ? 'Allocation ended.' : 'Allocation restored.',
+            target.is_active ? 'Bed vacated.' : 'Allocation restored.',
           );
           this.statusTarget.set(null);
           this.reload$.next();

@@ -36,3 +36,93 @@
 :host ::ng-deep .hostel-dialog {
   width: min(480px, calc(100vw - 2rem));
 }
+
+.gender-badge {
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eef2f8;
+  color: #445e86;
+  font-size: 11px;
+  font-weight: 600;
+
+  &[data-gender="Male"] {
+    background: #e8f0fe;
+    color: #175cd3;
+  }
+  &[data-gender="Female"] {
+    background: #fbe8f6;
+    color: #c026d3;
+  }
+}
+
+.hint {
+  margin: 0;
+  color: #8fa0c0;
+}
+
+.back-link {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  border: 1px solid #dbe8ff;
+  border-radius: 8px;
+  overflow: hidden;
+
+  button {
+    border: 0;
+    padding: 8px 14px;
+    background: #fff;
+    color: #445e86;
+
+    &.active {
+      background: var(--app-primary);
+      color: #fff;
+    }
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  color: #445e86;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: #445e86;
+
+  span {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f2f6fd;
+  }
+  .ok {
+    color: var(--app-success);
+  }
+  .bad {
+    color: var(--app-danger);
+  }
+}
+
+.filters-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  p-select {
+    min-width: 200px;
+  }
+}

@@ -71,6 +71,10 @@
         <span class="body-xs">Absent</span
         ><strong>{{ counts().absent }}</strong>
       </div>
+      <div class="count excused">
+        <span class="body-xs">Excused</span
+        ><strong>{{ counts().excused }}</strong>
+      </div>
       <div class="count pending">
         <span class="body-xs">Pending</span
         ><strong>{{ counts().pending }}</strong>
@@ -250,7 +254,18 @@
                   —
                 }
               </td>
-              <td class="note">{{ row.note || "—" }}</td>
+              <td class="note">
+                {{ row.note || "—" }}
+                @if (row.exeat_id) {
+                  <a
+                    *appHasPermission="exeatPermissions"
+                    class="history-link"
+                    routerLink="/pages/exeats"
+                    [queryParams]="{ id: row.exeat_id }"
+                    >View exeat</a
+                  >
+                }
+              </td>
               @if (canManage) {
                 <td>
                   <button
@@ -338,6 +353,15 @@
         >
           Absent
         </button>
+        <button
+          type="button"
+          role="radio"
+          [class.active]="markStatus === 'excused'"
+          [attr.aria-checked]="markStatus === 'excused'"
+          (click)="markStatus = 'excused'"
+        >
+          Excused
+        </button>
       </div>
     </div>
     <label class="app-modal-field">
@@ -393,16 +417,20 @@
 
   <p class="body-small confirm-copy">
     @if (confirmAction() === "close") {
-      @if (counts().pending > 0) {
-        <strong>{{ counts().pending }}</strong>
-        {{ counts().pending === 1 ? "student" : "students" }} still pending will
-        be marked absent, and the counts will be frozen.
+      @if (closePendingCount() > 0) {
+        <strong>{{ closePendingCount() }}</strong>
+        {{ closePendingCount() === 1 ? "student" : "students" }} still pending
+        will be marked absent.
       } @else {
-        Everyone is accounted for. The counts will be frozen.
+        Everyone is accounted for.
       }
+      @if (counts().excused > 0) {
+        {{ counts().excused }} on an approved exeat will be recorded as excused.
+      }
+      The counts will then be frozen.
     } @else {
-      Students marked absent automatically at close go back to pending. Scans
-      and manual marks stay.
+      Students marked absent automatically at close go back to pending, and
+      students on exeat go back to excused. Scans and manual marks stay.
     }
   </p>
 

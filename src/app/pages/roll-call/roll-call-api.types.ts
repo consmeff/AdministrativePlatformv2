@@ -120,14 +120,15 @@ export interface NightRollCall {
   expected_count: number;
   present_count: number;
   absent_count: number;
-  /** Always 0 once closed. */
+  excused_count: number;
+  /** Always 0 once closed; never includes students on exeat. */
   pending_count: number;
   created_at: string;
   updated_at: string;
 }
 
-export type EntryStatus = 'present' | 'absent';
-/** `system` = marked absent when the roll call closed. */
+export type EntryStatus = 'present' | 'absent' | 'excused';
+/** `system` = absent/excused at close, or a late exeat approval. */
 export type EntryMethod = 'fingerprint' | 'manual' | 'system';
 export type RowStatus = EntryStatus | 'pending';
 
@@ -152,6 +153,8 @@ export interface RollCallStudentRow extends Omit<
   id: number | null;
   student_id: number;
   status: RowStatus;
+  /** Set when excused by an exeat (before close). */
+  exeat_id: number | null;
   method: EntryMethod | null;
   marked_at: string | null;
 }
@@ -220,11 +223,4 @@ export interface HistoryQuery {
   to_date?: string;
   page?: number;
   page_size?: number;
-}
-
-/** The three error bodies the attendance API returns. */
-export interface ApiErrorBody {
-  non_field_errors?: string[];
-  errors?: Record<string, string[]>;
-  detail?: string;
 }

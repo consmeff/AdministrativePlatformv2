@@ -1,0 +1,229 @@
+<section class="rc-page">
+  <a class="back-link body-small" routerLink="/pages/hostels/allocations">
+    <i class="bi bi-arrow-left"></i> Allocations
+  </a>
+
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Reallocation Requests</h3>
+      <p class="body-small subtitle">
+        {{ total().toLocaleString() }} {{ status() }}
+        {{ total() === 1 ? "request" : "requests" }}. Students can’t book beds;
+        they ask to move and the hostel office decides.
+      </p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    @for (s of statusTabs; track s) {
+      <button
+        type="button"
+        role="tab"
+        class="body-small"
+        [class.active]="status() === s"
+        [attr.aria-selected]="status() === s"
+        (click)="setStatus(s)"
+      >
+        {{ statusLabels[s] }}
+      </button>
+    }
+  </div>
+
+  <div class="filters-row">
+    <app-search-input
+      placeholder="Search name or matric no."
+      [model]="keyword()"
+      (modelChange)="onKeywordChange($event)"
+    />
+    <p-select
+      [options]="hallOptions()"
+      [(ngModel)]="filterHall"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="All halls"
+      [filter]="halls().length > 8"
+      (onChange)="onFilterChange()"
+    />
+  </div>
+
+  <p-table
+    [value]="requests()"
+    [loading]="loading()"
+    [tableStyle]="{ 'min-width': '60rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Student</th>
+        <th>Now in</th>
+        <th>{{ status() === "approved" ? "Moved to" : "Wants" }}</th>
+        <th>Reason</th>
+        <th>Asked</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>
+          <div class="cell-primary">{{ studentRefLabel(row.student) }}</div>
+          <div class="cell-secondary">{{ row.student.email }}</div>
+        </td>
+        <td>{{ bedLocationLabel(row.current) }}</td>
+        <td>
+          {{
+            row.allocated
+              ? bedLocationLabel(row.allocated)
+              : preferenceLabel(row)
+          }}
+        </td>
+        <td class="reason">
+          {{ row.reason }}
+          @if (row.review_note) {
+            <div class="cell-secondary">
+              Note: {{ row.review_note }}
+              @if (row.reviewed_by_name) {
+                ({{ row.reviewed_by_name }})
+              }
+            </div>
+          }
+        </td>
+        <td>{{ formatDateTime(row.created_at) }}</td>
+        <td>
+          <app-status-indicator
+            [tone]="toneOf(row)"
+            [text]="statusLabels[$any(row).status] ?? row.status"
+          />
+        </td>
+        <td>
+          @if (canManage && row.status === "pending") {
+            <div class="row-actions">
+              <button
+                type="button"
+                class="icon-btn"
+                title="Approve"
+                [attr.aria-label]="
+                  'Approve move for ' + studentRefLabel(row.student)
+                "
+                (click)="open(row, 'approve')"
+              >
+                <i class="bi bi-check2"></i>
+              </button>
+              <button
+                type="button"
+                class="icon-btn danger"
+                title="Reject"
+                [attr.aria-label]="
+                  'Reject move for ' + studentRefLabel(row.student)
+                "
+                (click)="open(row, 'reject')"
+              >
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+          }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="7" class="empty-cell">
+          {{ loading() ? "Loading…" : "No " + status() + " requests." }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <app-pagination
+    [visible]="total() > pageSize"
+    [first]="first()"
+    [rows]="pageSize"
+    [totalRecords]="total()"
+    [rowsPerPageOptions]="[pageSize]"
+    (pageChange)="onPageChange($event)"
+  />
+</section>
+
+<p-dialog
+  [visible]="target() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!saving()"
+  styleClass="app-modal-shell hostel-dialog"
+  (onHide)="close()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">
+        {{ mode() === "approve" ? "Approve move" : "Reject request" }}
+      </h2>
+      @if (target(); as t) {
+        <p class="body-small app-modal-subtitle">
+          {{ studentRefLabel(t.student) }}, now in
+          {{ bedLocationLabel(t.current) }}. Asked for {{ preferenceLabel(t) }}.
+        </p>
+      }
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    @if (mode() === "approve") {
+      <p class="body-xs hint">
+        @if (needsBed) {
+          The student didn’t name a room, so pick a bed.
+        } @else {
+          Leave the bed empty to give the student the bed they asked for, or the
+          first free bed in the room they asked for.
+        }
+      </p>
+      <app-bed-picker
+        [halls]="halls()"
+        [initialHall]="target()?.hostel?.id ?? null"
+        [resetKey]="pickerReset()"
+        [disabled]="saving()"
+        (bedChange)="pickedBed = $event"
+      />
+    }
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">
+        {{
+          mode() === "reject"
+            ? "Note (shown to the student)"
+            : "Note (optional)"
+        }}
+      </span>
+      <textarea
+        class="app-modal-input"
+        rows="3"
+        [(ngModel)]="note"
+        [disabled]="saving()"
+      ></textarea>
+    </label>
+    @if (dialogError(); as message) {
+      <div class="notice error body-small">
+        <i class="bi bi-x-circle"></i> {{ message }}
+      </div>
+    }
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="saving()"
+        [fullWidth]="true"
+        (buttonClick)="close()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        [variant]="mode() === 'approve' ? 'primary' : 'danger'"
+        [disabled]="saving() || !valid"
+        [fullWidth]="true"
+        (buttonClick)="submit()"
+      >
+        {{ saving() ? "Saving…" : mode() === "approve" ? "Approve" : "Reject" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>

@@ -3,8 +3,8 @@
     <div>
       <h3 class="title-small">Roll Call Reports</h3>
       <p class="body-small subtitle">
-        Absences are counted from closed roll calls. Approved leave (exeat) is
-        not excused yet.
+        Absences are counted from closed roll calls. Nights covered by an
+        approved exeat are excused and never count as absences.
       </p>
     </div>
   </div>
@@ -135,6 +135,7 @@
             <th class="num">Expected</th>
             <th class="num">Present</th>
             <th class="num">Absent</th>
+            <th class="num">Excused</th>
             <th>Attendance</th>
           </tr>
         </ng-template>
@@ -152,6 +153,7 @@
             <td class="num">{{ row.expected_count }}</td>
             <td class="num">{{ row.present_count }}</td>
             <td class="num">{{ row.absent_count }}</td>
+            <td class="num">{{ row.excused_count ?? 0 }}</td>
             <td>
               <div class="rate">
                 <div class="bar">
@@ -164,7 +166,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
           <tr>
-            <td colspan="6" class="empty-cell">
+            <td colspan="7" class="empty-cell">
               {{ loading() ? "Loading…" : "No roll calls in this period." }}
             </td>
           </tr>

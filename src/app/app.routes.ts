@@ -5,6 +5,8 @@ import {
   APP_PERMISSIONS,
   EXPENSE_VIEW_PERMISSIONS,
   INCOME_VIEW_PERMISSIONS,
+  EXEAT_PERMISSIONS,
+  HOSTEL_VIEW_PERMISSIONS,
   ROLL_CALL_MODULE_PERMISSIONS,
   ROLL_CALL_VIEW_PERMISSIONS,
   STAFF_VIEW_PERMISSIONS,
@@ -347,7 +349,7 @@ export const routes: Routes = [
       {
         path: 'hostels',
         canActivate: [permissionGuard],
-        data: { permissions: [APP_PERMISSIONS.MANAGE_HOSTELS] },
+        data: { permissions: HOSTEL_VIEW_PERMISSIONS },
         children: [
           { path: '', redirectTo: 'halls', pathMatch: 'full' },
           {
@@ -371,7 +373,41 @@ export const routes: Routes = [
                 (m) => m.AllocationsComponent,
               ),
           },
+          {
+            path: 'reallocations',
+            loadComponent: () =>
+              import('./pages/hostels/reallocations/reallocations.component').then(
+                (m) => m.ReallocationsComponent,
+              ),
+          },
+          {
+            path: 'uploads',
+            canActivate: [permissionGuard],
+            data: { permissions: [APP_PERMISSIONS.MANAGE_HOSTELS] },
+            loadComponent: () =>
+              import('./pages/hostels/uploads/hostel-uploads.component').then(
+                (m) => m.HostelUploadsComponent,
+              ),
+          },
+          {
+            path: 'random',
+            canActivate: [permissionGuard],
+            data: { permissions: [APP_PERMISSIONS.MANAGE_HOSTELS] },
+            loadComponent: () =>
+              import('./pages/hostels/random/random-assign.component').then(
+                (m) => m.RandomAssignComponent,
+              ),
+          },
         ],
+      },
+      {
+        path: 'exeats',
+        canActivate: [permissionGuard],
+        data: { permissions: EXEAT_PERMISSIONS },
+        loadComponent: () =>
+          import('./pages/exeats/exeats.component').then(
+            (m) => m.ExeatsComponent,
+          ),
       },
       {
         path: 'roll-call',

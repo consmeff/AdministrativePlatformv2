@@ -10,7 +10,7 @@
         {{ total().toLocaleString() }}
         {{
           filterActive === "ended"
-            ? "ended"
+            ? "past"
             : filterActive === "active"
               ? "current"
               : ""
@@ -18,25 +18,47 @@
         allocations
       </p>
     </div>
-    <div class="head-actions">
-      <app-button
-        variant="outline"
-        iconClass="bi bi-people"
-        (buttonClick)="openBulk()"
-      >
-        Bulk Assign
-      </app-button>
-      <app-button
-        variant="primary"
-        iconClass="bi bi-plus-lg"
-        (buttonClick)="openAllocate()"
-      >
-        Allocate
-      </app-button>
-    </div>
+    @if (canManage) {
+      <div class="head-actions">
+        <app-button
+          variant="outline"
+          iconClass="bi bi-upload"
+          routerLink="/pages/hostels/uploads"
+          [queryParams]="{ type: 'allocations' }"
+        >
+          Upload
+        </app-button>
+        <app-button
+          variant="outline"
+          iconClass="bi bi-shuffle"
+          routerLink="/pages/hostels/random"
+        >
+          Random
+        </app-button>
+        <app-button
+          variant="outline"
+          iconClass="bi bi-people"
+          (buttonClick)="openBulk()"
+        >
+          Bulk Assign
+        </app-button>
+        <app-button
+          variant="primary"
+          iconClass="bi bi-plus-lg"
+          (buttonClick)="openAllocate()"
+        >
+          Allocate
+        </app-button>
+      </div>
+    }
   </div>
 
   <div class="filters-row">
+    <app-search-input
+      placeholder="Search name or matric no."
+      [model]="keyword()"
+      (modelChange)="onKeywordChange($event)"
+    />
     <p-select
       [options]="hallOptions()"
       [(ngModel)]="filterHall"
@@ -95,42 +117,44 @@
         <td>{{ row.bed_number }}</td>
         <td>
           <app-status-indicator
-            [tone]="row.is_active ? 'approved' : 'neutral'"
-            [text]="row.is_active ? 'Current' : 'Ended'"
+            [tone]="row.is_active ? 'admitted' : 'neutral'"
+            [text]="row.is_active ? 'Current' : 'Vacated'"
           />
         </td>
         <td>
-          <div class="row-actions">
-            @if (row.is_active) {
+          @if (canManage) {
+            <div class="row-actions">
+              @if (row.is_active) {
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title="Move to another bed"
+                  [attr.aria-label]="'Move ' + studentRefLabel(row.student)"
+                  (click)="openMove(row)"
+                >
+                  <i class="bi bi-arrow-left-right"></i>
+                </button>
+              }
               <button
                 type="button"
                 class="icon-btn"
-                title="Move to another bed"
-                [attr.aria-label]="'Move ' + studentRefLabel(row.student)"
-                (click)="openMove(row)"
+                [class.danger]="row.is_active"
+                [title]="row.is_active ? 'Vacate bed' : 'Restore allocation'"
+                [attr.aria-label]="
+                  (row.is_active
+                    ? 'Vacate bed for '
+                    : 'Restore allocation for ') + studentRefLabel(row.student)
+                "
+                (click)="askToggle(row)"
               >
-                <i class="bi bi-arrow-left-right"></i>
+                <i
+                  class="bi"
+                  [class.bi-box-arrow-right]="row.is_active"
+                  [class.bi-arrow-counterclockwise]="!row.is_active"
+                ></i>
               </button>
-            }
-            <button
-              type="button"
-              class="icon-btn"
-              [class.danger]="row.is_active"
-              [title]="row.is_active ? 'End allocation' : 'Restore allocation'"
-              [attr.aria-label]="
-                (row.is_active
-                  ? 'End allocation for '
-                  : 'Restore allocation for ') + studentRefLabel(row.student)
-              "
-              (click)="askToggle(row)"
-            >
-              <i
-                class="bi"
-                [class.bi-box-arrow-right]="row.is_active"
-                [class.bi-arrow-counterclockwise]="!row.is_active"
-              ></i>
-            </button>
-          </div>
+            </div>
+          }
         </td>
       </tr>
     </ng-template>
@@ -329,7 +353,7 @@
   </ng-template>
 </p-dialog>
 
-<!-- End / restore -->
+<!-- Vacate / restore -->
 <p-dialog
   [visible]="statusTarget() !== null"
   [modal]="true"
@@ -341,9 +365,7 @@
 >
   <ng-template pTemplate="header">
     <h2 class="title-small app-modal-title">
-      {{
-        statusTarget()?.is_active ? "End allocation?" : "Restore allocation?"
-      }}
+      {{ statusTarget()?.is_active ? "Vacate bed?" : "Restore allocation?" }}
     </h2>
   </ng-template>
   @if (statusTarget(); as t) {
@@ -351,7 +373,7 @@
       @if (t.is_active) {
         <strong>{{ studentRefLabel(t.student) }}</strong> leaves room
         {{ t.room_number }}, bed {{ t.bed_number }}, and drops off that hall’s
-        night roll call.
+        night roll call. The record is kept as history.
       } @else {
         <strong>{{ studentRefLabel(t.student) }}</strong> goes back to room
         {{ t.room_number }}, bed {{ t.bed_number }}, if it is still free.
@@ -378,7 +400,7 @@
           statusSaving()
             ? "Saving…"
             : statusTarget()?.is_active
-              ? "End"
+              ? "Vacate"
               : "Restore"
         }}
       </app-button>

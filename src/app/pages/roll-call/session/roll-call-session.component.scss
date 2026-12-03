@@ -23,7 +23,7 @@ h3 {
 
 .counts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -49,6 +49,9 @@ h3 {
   }
   &.pending strong {
     color: var(--app-info);
+  }
+  &.excused strong {
+    color: #c026d3;
   }
 }
 

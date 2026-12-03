@@ -27,6 +27,7 @@ import {
 } from 'rxjs';
 import {
   APP_PERMISSIONS,
+  EXEAT_PERMISSIONS,
   ROLL_CALL_TAKE_PERMISSIONS,
 } from '../../../constants/permissions.constants';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
@@ -112,6 +113,7 @@ export class RollCallSessionComponent implements OnDestroy {
   readonly takePermissions = ROLL_CALL_TAKE_PERMISSIONS;
   readonly managePermission = APP_PERMISSIONS.MANAGE_NIGHT_ROLL_CALL;
   readonly reportsPermission = APP_PERMISSIONS.VIEW_NIGHT_ROLL_CALL_REPORTS;
+  readonly exeatPermissions = EXEAT_PERMISSIONS;
   readonly canTake = this.permissionService.hasAny(ROLL_CALL_TAKE_PERMISSIONS);
   readonly canManage = this.permissionService.has(
     APP_PERMISSIONS.MANAGE_NIGHT_ROLL_CALL,
@@ -153,6 +155,7 @@ export class RollCallSessionComponent implements OnDestroy {
       pending: count('pending'),
       present: count('present'),
       absent: count('absent'),
+      excused: count('excused'),
     };
   });
 
@@ -179,8 +182,17 @@ export class RollCallSessionComponent implements OnDestroy {
     { value: 'pending', label: 'Pending' },
     { value: 'present', label: 'Present' },
     { value: 'absent', label: 'Absent' },
+    { value: 'excused', label: 'Excused' },
     { value: 'all', label: 'All' },
   ];
+
+  /**
+   * Who close will mark absent. The server's pending_count already leaves
+   * out students on exeat.
+   */
+  readonly closePendingCount = computed(
+    () => this.rollCall()?.pending_count ?? this.counts().pending,
+  );
 
   readonly scanAvailable = computed(() => {
     const rollCall = this.rollCall();

@@ -1,0 +1,506 @@
+<section class="rc-page">
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Exeats</h3>
+      <p class="body-small subtitle">
+        Permission to sleep away. An approved exeat marks the student excused at
+        night roll call, even if the gate never signs them out.
+      </p>
+    </div>
+    @if (canApprove) {
+      <app-button
+        variant="primary"
+        iconClass="bi bi-plus-lg"
+        (buttonClick)="openFile()"
+      >
+        File Exeat
+      </app-button>
+    }
+  </div>
+
+  <div class="tabs" role="tablist">
+    @for (t of tabs; track t.key) {
+      <button
+        type="button"
+        role="tab"
+        class="body-small"
+        [class.active]="tab() === t.key"
+        [class.alert]="t.key === 'overdue' && (counts().overdue ?? 0) > 0"
+        [attr.aria-selected]="tab() === t.key"
+        (click)="setTab(t.key)"
+      >
+        {{ t.label }}
+        @if (counts()[t.key] !== undefined) {
+          <span class="count">{{ counts()[t.key] }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <div class="filters-row">
+    <app-search-input
+      placeholder="Search name or matric no."
+      [model]="keyword()"
+      (modelChange)="onKeywordChange($event)"
+    />
+    <p-select
+      [options]="halls()"
+      [(ngModel)]="filterHall"
+      optionLabel="name"
+      optionValue="id"
+      placeholder="All halls"
+      [showClear]="true"
+      (onChange)="onFilterChange()"
+    />
+    <p-select
+      [options]="typeOptions"
+      [(ngModel)]="filterType"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="All types"
+      [showClear]="true"
+      (onChange)="onFilterChange()"
+    />
+  </div>
+
+  @if (tab() === "overdue") {
+    <div class="notice error body-small">
+      <i class="bi bi-telephone"></i> Past their return time and not signed back
+      in. Call the guardian.
+    </div>
+  }
+
+  <p-table
+    [value]="exeats()"
+    [loading]="loading()"
+    [rowHover]="true"
+    [tableStyle]="{ 'min-width': '60rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Student</th>
+        <th>Type</th>
+        <th>Away</th>
+        <th>Destination</th>
+        <th>{{ tab() === "overdue" ? "Guardian" : "Phone" }}</th>
+        <th>Stage</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr class="clickable" (click)="openDetail(row)">
+        <td>
+          <div class="cell-primary">{{ studentRefLabel(row.student) }}</div>
+          <div class="cell-secondary">{{ row.hostel?.name || "—" }}</div>
+        </td>
+        <td>{{ row.exeat_type_display }}</td>
+        <td>
+          <div>
+            {{ formatDateTime(row.depart_at) }} →
+            {{ formatDateTime(row.return_at) }}
+          </div>
+          <div class="cell-secondary">
+            {{ nightsAway(row.depart_at, row.return_at) }}
+            {{
+              nightsAway(row.depart_at, row.return_at) === 1
+                ? "night"
+                : "nights"
+            }}
+          </div>
+        </td>
+        <td class="wrap">{{ row.destination }}</td>
+        <td>
+          @if (tab() === "overdue") {
+            <div>{{ row.guardian_name || "—" }}</div>
+            @if (row.guardian_phone) {
+              <a
+                class="cell-secondary"
+                [href]="'tel:' + row.guardian_phone"
+                (click)="$event.stopPropagation()"
+                >{{ row.guardian_phone }}</a
+              >
+            }
+          } @else {
+            {{ row.contact_phone }}
+          }
+        </td>
+        <td>
+          <app-status-indicator
+            [tone]="stageTone(row.stage)"
+            [text]="stageLabel(row.stage)"
+          />
+        </td>
+        <td (click)="$event.stopPropagation()">
+          <div class="row-actions">
+            @for (a of actionsFor(row); track a) {
+              @if (a !== "cancel") {
+                <app-button
+                  [variant]="a === 'reject' ? 'outline' : 'primary'"
+                  (buttonClick)="askAction(row, a)"
+                >
+                  {{ actionCopy[a].button }}
+                </app-button>
+              }
+            }
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="7" class="empty-cell">
+          {{ loading() ? "Loading…" : "No exeats here." }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <app-pagination
+    [visible]="total() > pageSize"
+    [first]="first()"
+    [rows]="pageSize"
+    [totalRecords]="total()"
+    [rowsPerPageOptions]="[pageSize]"
+    (pageChange)="onPageChange($event)"
+  />
+</section>
+
+<!-- Detail -->
+<p-dialog
+  [visible]="detail() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  styleClass="app-modal-shell exeat-dialog"
+  (onHide)="closeDetail()"
+>
+  <ng-template pTemplate="header">
+    @if (detail(); as d) {
+      <div>
+        <h2 class="title-small app-modal-title">
+          {{ studentRefLabel(d.student) }}
+        </h2>
+        <p class="body-small app-modal-subtitle">
+          {{ d.exeat_type_display }} exeat #{{ d.id }} ·
+          {{ d.hostel?.name || "No hall" }}
+        </p>
+      </div>
+    }
+  </ng-template>
+
+  @if (detail(); as d) {
+    <div class="app-modal-content">
+      <app-status-indicator
+        [tone]="stageTone(d.stage)"
+        [text]="stageLabel(d.stage)"
+      />
+      <dl class="facts body-small">
+        <dt>Leaves</dt>
+        <dd>{{ formatDateTime(d.depart_at) }}</dd>
+        <dt>Returns</dt>
+        <dd>{{ formatDateTime(d.return_at) }}</dd>
+        <dt>Destination</dt>
+        <dd>{{ d.destination }}</dd>
+        <dt>Reason</dt>
+        <dd>{{ d.reason }}</dd>
+        <dt>Phone</dt>
+        <dd>{{ d.contact_phone || "—" }}</dd>
+        <dt>Guardian</dt>
+        <dd>
+          {{ d.guardian_name || "—" }}
+          @if (d.guardian_phone) {
+            · <a [href]="'tel:' + d.guardian_phone">{{ d.guardian_phone }}</a>
+          }
+        </dd>
+        @if (d.reviewed_at) {
+          <dt>Decision</dt>
+          <dd>
+            {{ stageLabel(d.status) }} by {{ d.reviewed_by_name || "staff" }},
+            {{ formatDateTime(d.reviewed_at) }}
+            @if (d.review_note) {
+              <div class="muted">“{{ d.review_note }}”</div>
+            }
+          </dd>
+        }
+        @if (d.signed_out_at) {
+          <dt>Signed out</dt>
+          <dd>
+            {{ formatDateTime(d.signed_out_at) }} by
+            {{ d.signed_out_by_name || "gate" }}
+          </dd>
+        }
+        @if (d.returned_at) {
+          <dt>Signed in</dt>
+          <dd>
+            {{ formatDateTime(d.returned_at) }} by
+            {{ d.returned_by_name || "gate" }}
+          </dd>
+        }
+        <dt>Nights excused</dt>
+        <dd>
+          @for (night of d.nights_excused ?? []; track night) {
+            <span class="night">{{ formatNight(night) }}</span>
+          } @empty {
+            <span class="muted">None</span>
+          }
+        </dd>
+      </dl>
+    </div>
+  }
+
+  <ng-template pTemplate="footer">
+    @if (detail(); as d) {
+      <div class="app-modal-actions">
+        @for (a of actionsFor(d); track a) {
+          <app-button
+            [variant]="a === 'reject' || a === 'cancel' ? 'outline' : 'primary'"
+            [fullWidth]="true"
+            (buttonClick)="askAction(d, a)"
+          >
+            {{ actionCopy[a].button }}
+          </app-button>
+        } @empty {
+          <app-button
+            variant="outline"
+            [fullWidth]="true"
+            (buttonClick)="closeDetail()"
+          >
+            Close
+          </app-button>
+        }
+      </div>
+    }
+  </ng-template>
+</p-dialog>
+
+<!-- Confirm an action -->
+<p-dialog
+  [visible]="action() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!acting()"
+  styleClass="app-modal-shell exeat-dialog"
+  (onHide)="closeAction()"
+>
+  <ng-template pTemplate="header">
+    @if (action(); as a) {
+      <div>
+        <h2 class="title-small app-modal-title">
+          {{ actionCopy[a.kind].title }}
+        </h2>
+        <p class="body-small app-modal-subtitle">
+          {{ studentRefLabel(a.exeat.student) }} ·
+          {{ formatDateTime(a.exeat.depart_at) }} →
+          {{ formatDateTime(a.exeat.return_at) }}
+        </p>
+      </div>
+    }
+  </ng-template>
+
+  @if (action(); as a) {
+    <div class="app-modal-content">
+      @if (a.kind === "approve" || a.kind === "reject") {
+        <label class="app-modal-field">
+          <span class="label-small app-modal-label">
+            {{
+              a.kind === "reject"
+                ? "Note (required, shown to the student)"
+                : "Note (optional)"
+            }}
+          </span>
+          <textarea
+            class="app-modal-input"
+            rows="3"
+            [(ngModel)]="note"
+            [disabled]="acting()"
+          ></textarea>
+        </label>
+      } @else {
+        <p class="body-small confirm-copy">
+          @switch (a.kind) {
+            @case ("sign-out") {
+              Record that the student left through the gate now.
+            }
+            @case ("sign-in") {
+              Record that the student is back. Nights after now are no longer
+              excused.
+            }
+            @default {
+              The exeat is withdrawn and the student is expected at roll call.
+            }
+          }
+        </p>
+      }
+      @if (actionError(); as message) {
+        <div class="notice error body-small">
+          <i class="bi bi-x-circle"></i> {{ message }}
+        </div>
+      }
+    </div>
+  }
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="acting()"
+        [fullWidth]="true"
+        (buttonClick)="closeAction()"
+      >
+        Back
+      </app-button>
+      <app-button
+        [variant]="
+          action()?.kind === 'reject' || action()?.kind === 'cancel'
+            ? 'danger'
+            : 'primary'
+        "
+        [disabled]="acting() || !actionValid"
+        [fullWidth]="true"
+        (buttonClick)="confirmAction()"
+      >
+        {{
+          acting()
+            ? "Saving…"
+            : action()
+              ? actionCopy[action()!.kind].button
+              : ""
+        }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<!-- File for a student -->
+<p-dialog
+  [visible]="fileVisible()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!filing()"
+  styleClass="app-modal-shell exeat-dialog"
+  (onHide)="closeFile()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">File an exeat</h2>
+      <p class="body-small app-modal-subtitle">
+        For a student, e.g. an emergency found out later. Past departure times
+        are allowed. It still needs approving.
+      </p>
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Student</span>
+      <p-autocomplete
+        [(ngModel)]="form.student"
+        [suggestions]="studentSuggestions()"
+        optionLabel="label"
+        placeholder="Search by name or matric no."
+        [minLength]="2"
+        [delay]="350"
+        [forceSelection]="true"
+        appendTo="body"
+        styleClass="wide"
+        (completeMethod)="searchStudents($event)"
+      />
+    </div>
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Type</span>
+      <p-select
+        [options]="typeOptions"
+        [(ngModel)]="form.exeat_type"
+        optionLabel="label"
+        optionValue="value"
+        appendTo="body"
+        styleClass="app-modal-select"
+      />
+    </div>
+    <div class="pair">
+      <label class="app-modal-field">
+        <span class="label-small app-modal-label">Leaves</span>
+        <input
+          class="app-modal-input"
+          type="datetime-local"
+          [(ngModel)]="form.depart_at"
+        />
+      </label>
+      <label class="app-modal-field">
+        <span class="label-small app-modal-label">Returns</span>
+        <input
+          class="app-modal-input"
+          type="datetime-local"
+          [min]="form.depart_at"
+          [(ngModel)]="form.return_at"
+        />
+      </label>
+    </div>
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">Reason</span>
+      <input class="app-modal-input" type="text" [(ngModel)]="form.reason" />
+    </label>
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">Destination</span>
+      <input
+        class="app-modal-input"
+        type="text"
+        [(ngModel)]="form.destination"
+      />
+    </label>
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">Student’s phone</span>
+      <input
+        class="app-modal-input"
+        type="tel"
+        [(ngModel)]="form.contact_phone"
+      />
+    </label>
+    <div class="pair">
+      <label class="app-modal-field">
+        <span class="label-small app-modal-label">Guardian (optional)</span>
+        <input
+          class="app-modal-input"
+          type="text"
+          [(ngModel)]="form.guardian_name"
+        />
+      </label>
+      <label class="app-modal-field">
+        <span class="label-small app-modal-label">Guardian’s phone</span>
+        <input
+          class="app-modal-input"
+          type="tel"
+          [(ngModel)]="form.guardian_phone"
+        />
+      </label>
+    </div>
+    @if (fileError(); as message) {
+      <div class="notice error body-small">
+        <i class="bi bi-x-circle"></i> {{ message }}
+      </div>
+    }
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="filing()"
+        [fullWidth]="true"
+        (buttonClick)="closeFile()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="primary"
+        [disabled]="filing() || !fileValid"
+        [fullWidth]="true"
+        (buttonClick)="submitFile()"
+      >
+        {{ filing() ? "Filing…" : "File Exeat" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>

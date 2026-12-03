@@ -1,30 +1,46 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpParams,
+  HttpResponse,
+} from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SKIP_ERROR_TOAST } from '../../core/http.interceptor';
 import {
   AddBedsPayload,
   Allocation,
   AllocationQuery,
+  AllocationUploadResult,
   AssignStudentsPayload,
   BedQuery,
+  BedUploadResult,
   CreateRoomPayload,
   Hall,
+  HallPayload,
   HostelBed,
   Paginated,
+  RandomAssignRequest,
+  RandomAssignResult,
+  ReallocationQuery,
+  ReallocationRequest,
   Room,
   UpdateAllocationPayload,
+  UpdateRoomPayload,
 } from './hostel-api.types';
 
 interface Message {
   message: string;
 }
 
+/** Callers that show the error inline pass this so no toast repeats it. */
+const SILENT = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+
 /**
- * Halls, rooms, beds and allocations under /api/v1/hostels. Components don't
- * build URLs. Two paths are inferred rather than documented in the guide:
- * `GET /hostels/rooms?hostel=` and `DELETE /hostels/{id}` /
- * `DELETE /hostels/rooms/{id}`; adjust them here if the backend differs.
+ * Halls, rooms, beds, allocations, uploads, random assignment and
+ * reallocation under /api/v1/hostels (angular-hostel-guide.md). Components
+ * don't build URLs.
  */
 @Injectable({
   providedIn: 'root',
@@ -42,7 +58,7 @@ export class HostelApiService {
         params: toParams({ page_size: 200 }),
       })
       .pipe(
-        map((res) => (Array.isArray(res) ? res : (res?.data ?? []))),
+        map((res) => unwrap(res)),
         map((halls) => [...halls].sort((a, b) => a.name.localeCompare(b.name))),
       );
   }
@@ -51,12 +67,16 @@ export class HostelApiService {
     return this.http.get<Hall>(`${this.root}/${id}`);
   }
 
-  createHall(name: string): Observable<Hall> {
-    return this.http.post<Hall>(this.root, { name });
+  /**
+   * `gender`: Male, Female or null (mixed). Setting a gender on a hall that
+   * already has residents of the other gender returns 400.
+   */
+  createHall(payload: HallPayload): Observable<Hall> {
+    return this.http.post<Hall>(this.root, payload);
   }
 
-  renameHall(id: number, name: string): Observable<Hall> {
-    return this.http.patch<Hall>(`${this.root}/${id}`, { name });
+  updateHall(id: number, payload: HallPayload): Observable<Hall> {
+    return this.http.patch<Hall>(`${this.root}/${id}`, payload);
   }
 
   /** Fails with 400 while students are allocated in the hall. */
@@ -72,7 +92,7 @@ export class HostelApiService {
         params: toParams({ hostel, page_size: 500 }),
       })
       .pipe(
-        map((res) => (Array.isArray(res) ? res : (res?.data ?? []))),
+        map((res) => unwrap(res)),
         map((rooms) =>
           [...rooms].sort((a, b) =>
             a.room_number.localeCompare(b.room_number, undefined, {
@@ -88,11 +108,9 @@ export class HostelApiService {
     return this.http.post<Room>(`${this.root}/rooms`, payload);
   }
 
-  /** Adds or removes beds; removing fails if too many beds are occupied. */
-  resizeRoom(id: number, bedCount: number): Observable<Room> {
-    return this.http.patch<Room>(`${this.root}/rooms/${id}`, {
-      bed_count: bedCount,
-    });
+  /** Rename, or change the bed count (shrinking removes free beds only). */
+  updateRoom(id: number, payload: UpdateRoomPayload): Observable<Room> {
+    return this.http.patch<Room>(`${this.root}/rooms/${id}`, payload);
   }
 
   deleteRoom(id: number): Observable<Message> {
@@ -107,7 +125,7 @@ export class HostelApiService {
         params: toParams({ page_size: 200, ...query }),
       })
       .pipe(
-        map((res) => (Array.isArray(res) ? res : (res?.data ?? []))),
+        map((res) => unwrap(res)),
         map((beds) =>
           [...beds].sort((a, b) =>
             a.bed_number.localeCompare(b.bed_number, undefined, {
@@ -132,6 +150,46 @@ export class HostelApiService {
   /** Fails if the bed is occupied. */
   deleteBed(id: number): Observable<Message> {
     return this.http.delete<Message>(`${this.root}/beds/${id}`);
+  }
+
+  /* ---------- Uploads ---------- */
+
+  /** Errors are shown on the upload page, not as a toast. */
+  uploadBeds(file: File, dryRun: boolean): Observable<BedUploadResult> {
+    return this.http.post<BedUploadResult>(
+      `${this.root}/beds/upload`,
+      uploadForm(file, { dry_run: dryRun }),
+      SILENT,
+    );
+  }
+
+  downloadBedTemplate(): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.root}/beds/upload-template`, {
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
+  uploadAllocations(
+    file: File,
+    dryRun: boolean,
+    replaceExisting: boolean,
+  ): Observable<AllocationUploadResult> {
+    return this.http.post<AllocationUploadResult>(
+      `${this.root}/allocations/upload`,
+      uploadForm(file, {
+        dry_run: dryRun,
+        replace_existing: replaceExisting,
+      }),
+      SILENT,
+    );
+  }
+
+  downloadAllocationTemplate(): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.root}/allocations/upload-template`, {
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   /* ---------- Allocations ---------- */
@@ -168,6 +226,74 @@ export class HostelApiService {
       payload,
     );
   }
+
+  /**
+   * Preview with `dry_run: true`; commit with `dry_run: false` and the
+   * preview's `seed` to save exactly what was previewed. Errors are shown on
+   * the page.
+   */
+  randomAssign(body: RandomAssignRequest): Observable<RandomAssignResult> {
+    return this.http.post<RandomAssignResult>(
+      `${this.root}/allocations/random`,
+      body,
+      SILENT,
+    );
+  }
+
+  /* ---------- Reallocation ---------- */
+
+  listReallocations(
+    query: ReallocationQuery = {},
+  ): Observable<Paginated<ReallocationRequest>> {
+    return this.http.get<Paginated<ReallocationRequest>>(
+      `${this.root}/reallocation-requests`,
+      { params: toParams(query) },
+    );
+  }
+
+  /**
+   * The server picks the bed: `bedId`, else the bed the student asked for,
+   * else the first free bed in the room they asked for.
+   */
+  approveReallocation(
+    id: number,
+    bedId: number | null,
+    note: string,
+  ): Observable<ReallocationRequest> {
+    return this.http.post<ReallocationRequest>(
+      `${this.root}/reallocation-requests/${id}/approve`,
+      {
+        ...(bedId !== null ? { bed_id: bedId } : {}),
+        ...(note ? { note } : {}),
+      },
+      SILENT,
+    );
+  }
+
+  /** The note is required and shown to the student. */
+  rejectReallocation(
+    id: number,
+    note: string,
+  ): Observable<ReallocationRequest> {
+    return this.http.post<ReallocationRequest>(
+      `${this.root}/reallocation-requests/${id}/reject`,
+      { note },
+      SILENT,
+    );
+  }
+}
+
+function unwrap<T>(res: Paginated<T> | T[] | null): T[] {
+  return Array.isArray(res) ? res : (res?.data ?? []);
+}
+
+function uploadForm(file: File, flags: Record<string, boolean>): FormData {
+  const form = new FormData();
+  form.append('file', file);
+  for (const [key, value] of Object.entries(flags)) {
+    form.append(key, String(value));
+  }
+  return form;
 }
 
 /** Drops empty values so the backend never receives `room=` or `page=0`. */

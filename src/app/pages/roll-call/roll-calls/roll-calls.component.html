@@ -119,6 +119,7 @@
         <th class="num">Expected</th>
         <th class="num">Present</th>
         <th class="num">Absent</th>
+        <th class="num">Excused</th>
         <th class="num">Pending</th>
         <th>Opened</th>
         <th></th>
@@ -137,6 +138,7 @@
         <td class="num">{{ row.expected_count }}</td>
         <td class="num present">{{ row.present_count }}</td>
         <td class="num absent">{{ row.absent_count }}</td>
+        <td class="num">{{ row.excused_count ?? 0 }}</td>
         <td class="num">{{ row.is_open ? row.pending_count : "—" }}</td>
         <td>
           {{ formatTime(row.opened_at) }}
@@ -160,7 +162,7 @@
     </ng-template>
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td colspan="9" class="empty-cell">
+        <td colspan="10" class="empty-cell">
           {{ loading() ? "Loading…" : "No roll calls match these filters." }}
         </td>
       </tr>
