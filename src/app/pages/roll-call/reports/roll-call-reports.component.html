@@ -1,0 +1,246 @@
+<section class="rc-page">
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Roll Call Reports</h3>
+      <p class="body-small subtitle">
+        Absences are counted from closed roll calls. Approved leave (exeat) is
+        not excused yet.
+      </p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    @for (v of views; track v.value) {
+      <button
+        type="button"
+        role="tab"
+        class="body-small"
+        [class.active]="view() === v.value"
+        [attr.aria-selected]="view() === v.value"
+        (click)="setView(v.value)"
+      >
+        {{ v.label }}
+      </button>
+    }
+  </div>
+
+  <div class="filters-row">
+    @if (view() === "history") {
+      <p-autocomplete
+        [(ngModel)]="student"
+        [suggestions]="studentSuggestions()"
+        optionLabel="label"
+        placeholder="Search a student by name or matric no."
+        [minLength]="2"
+        [delay]="350"
+        [forceSelection]="true"
+        (completeMethod)="searchStudents($event)"
+        (onSelect)="onStudentSelect($event)"
+        styleClass="student-search"
+      />
+      <p-select
+        [options]="historyStatusOptions"
+        [(ngModel)]="historyStatus"
+        optionLabel="label"
+        optionValue="value"
+        (onChange)="onFiltersChange()"
+      />
+    } @else {
+      <p-select
+        [options]="hostelOptions()"
+        [(ngModel)]="hostel"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All halls"
+        [filter]="hostels().length > 8"
+        (onChange)="onFiltersChange()"
+      />
+    }
+    <label class="date-field">
+      <span class="body-xs">From</span>
+      <input
+        type="date"
+        class="app-modal-input"
+        [(ngModel)]="fromDate"
+        (change)="onFiltersChange()"
+      />
+    </label>
+    <label class="date-field">
+      <span class="body-xs">To</span>
+      <input
+        type="date"
+        class="app-modal-input"
+        [(ngModel)]="toDate"
+        (change)="onFiltersChange()"
+      />
+    </label>
+  </div>
+
+  @switch (view()) {
+    @case ("absentees") {
+      <p-table
+        [value]="absentees()"
+        [loading]="loading()"
+        [tableStyle]="{ 'min-width': '40rem' }"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th>Student</th>
+            <th class="num">Absences</th>
+            <th>Last absent</th>
+            <th></th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-row>
+          <tr>
+            <td>
+              <div class="cell-primary">{{ studentName(row.student) }}</div>
+              <div class="cell-secondary">
+                {{ row.student.matriculation_number }}
+              </div>
+            </td>
+            <td class="num absences">{{ row.absences }}</td>
+            <td>{{ formatNight(row.last_absent) }}</td>
+            <td class="num">
+              <button
+                type="button"
+                class="link-btn body-small"
+                (click)="showHistory(row.student)"
+              >
+                History
+              </button>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="4" class="empty-cell">
+              {{ loading() ? "Loading…" : "No absences in this period." }}
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    }
+
+    @case ("nights") {
+      <p-table
+        [value]="nights()"
+        [loading]="loading()"
+        [tableStyle]="{ 'min-width': '48rem' }"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th>Night</th>
+            <th>Hall</th>
+            <th class="num">Expected</th>
+            <th class="num">Present</th>
+            <th class="num">Absent</th>
+            <th>Attendance</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-row>
+          <tr>
+            <td>
+              <a [routerLink]="['/pages/roll-call/sessions', row.id]">{{
+                formatNight(row.date)
+              }}</a>
+              @if (row.is_open) {
+                <span class="cell-secondary"> (open)</span>
+              }
+            </td>
+            <td>{{ row.hostel.name }}</td>
+            <td class="num">{{ row.expected_count }}</td>
+            <td class="num">{{ row.present_count }}</td>
+            <td class="num">{{ row.absent_count }}</td>
+            <td>
+              <div class="rate">
+                <div class="bar">
+                  <span [style.width.%]="attendanceRate(row) * 100"></span>
+                </div>
+                <span class="body-xs">{{ attendanceRate(row) | percent }}</span>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="6" class="empty-cell">
+              {{ loading() ? "Loading…" : "No roll calls in this period." }}
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    }
+
+    @case ("history") {
+      @if (!student) {
+        <p class="body-small empty-cell">
+          Search for a student to see their record.
+        </p>
+      } @else {
+        <p-table
+          [value]="history()"
+          [loading]="loading()"
+          [tableStyle]="{ 'min-width': '48rem' }"
+        >
+          <ng-template pTemplate="header">
+            <tr>
+              <th>Night</th>
+              <th>Hall</th>
+              <th>Status</th>
+              <th>Marked</th>
+              <th>Note</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-row>
+            <tr>
+              <td>
+                <a
+                  [routerLink]="['/pages/roll-call/sessions', row.roll_call_id]"
+                  >{{ formatNight(row.date) }}</a
+                >
+              </td>
+              <td>
+                {{ row.hostel.name }}
+                <div class="cell-secondary">
+                  Room {{ row.room_number || "—" }}, bed
+                  {{ row.bed_number || "—" }}
+                </div>
+              </td>
+              <td>
+                <app-status-indicator
+                  [tone]="statusTone(row.status)"
+                  [text]="statusLabel(row.status)"
+                />
+              </td>
+              <td>
+                {{ formatTime(row.marked_at) }} · {{ methodLabel(row.method) }}
+                <div class="cell-secondary">
+                  {{ row.device_name || row.marked_by_name || "" }}
+                </div>
+              </td>
+              <td>{{ row.note || "—" }}</td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr>
+              <td colspan="5" class="empty-cell">
+                {{
+                  loading() ? "Loading…" : "No roll call marks in this period."
+                }}
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+        <app-pagination
+          [visible]="historyTotal() > historyPageSize"
+          [first]="historyFirst()"
+          [rows]="historyPageSize"
+          [totalRecords]="historyTotal()"
+          [rowsPerPageOptions]="[historyPageSize]"
+          (pageChange)="onHistoryPage($event)"
+        />
+      }
+    }
+  }
+</section>

@@ -11,6 +11,8 @@ import {
   AppPermission,
   EXPENSE_VIEW_PERMISSIONS,
   INCOME_VIEW_PERMISSIONS,
+  ROLL_CALL_MODULE_PERMISSIONS,
+  ROLL_CALL_VIEW_PERMISSIONS,
   STAFF_VIEW_PERMISSIONS,
   STUDENT_VIEW_PERMISSIONS,
 } from '../../constants/permissions.constants';
@@ -19,6 +21,8 @@ interface SidebarSubMenuItem {
   label: string;
   route: string;
   queryParams?: Params;
+  /** Hidden unless the user holds at least one of these. */
+  permissions?: AppPermission[];
 }
 
 interface SidebarMenuItem {
@@ -77,6 +81,46 @@ const ADMISSIONS_MENU_ITEM: SidebarMenuItem = {
       label: 'HND',
       route: '/pages/admissions',
       queryParams: { programme: 'hnd' },
+    },
+  ],
+};
+
+const HOSTELS_MENU_ITEM: SidebarMenuItem = {
+  label: 'Hostels',
+  iconClass: 'bi bi-building',
+  route: '/pages/hostels',
+  permissions: [APP_PERMISSIONS.MANAGE_HOSTELS],
+  children: [
+    { label: 'Halls & Rooms', route: '/pages/hostels/halls' },
+    { label: 'Allocations', route: '/pages/hostels/allocations' },
+  ],
+};
+
+const ROLL_CALL_MENU_ITEM: SidebarMenuItem = {
+  label: 'Night Roll Call',
+  iconClass: 'bi bi-fingerprint',
+  route: '/pages/roll-call',
+  permissions: ROLL_CALL_MODULE_PERMISSIONS,
+  children: [
+    {
+      label: 'Roll Calls',
+      route: '/pages/roll-call/sessions',
+      permissions: ROLL_CALL_VIEW_PERMISSIONS,
+    },
+    {
+      label: 'Enrollment',
+      route: '/pages/roll-call/enrollment',
+      permissions: [APP_PERMISSIONS.ENROLL_STUDENT_FINGERPRINTS],
+    },
+    {
+      label: 'Reports',
+      route: '/pages/roll-call/reports',
+      permissions: [APP_PERMISSIONS.VIEW_NIGHT_ROLL_CALL_REPORTS],
+    },
+    {
+      label: 'Stations',
+      route: '/pages/roll-call/stations',
+      permissions: [APP_PERMISSIONS.MANAGE_NIGHT_ROLL_CALL],
     },
   ],
 };
@@ -147,6 +191,8 @@ export class SidebarComponent {
             APP_PERMISSIONS.MANAGE_APPLICATION_FEES_MANUALLY,
           ],
         },
+        HOSTELS_MENU_ITEM,
+        ROLL_CALL_MENU_ITEM,
       ],
     },
   ];
@@ -359,13 +405,24 @@ export class SidebarComponent {
     return sections
       .map((section) => ({
         ...section,
-        items: section.items.filter(
-          (item) =>
-            !item.permissions ||
-            this.permissionService.hasAny(item.permissions),
-        ),
+        items: section.items
+          .filter((item) => this.isPermitted(item.permissions))
+          .map((item) =>
+            item.children
+              ? {
+                  ...item,
+                  children: item.children.filter((child) =>
+                    this.isPermitted(child.permissions),
+                  ),
+                }
+              : item,
+          ),
       }))
       .filter((section) => section.items.length > 0);
+  }
+
+  private isPermitted(permissions: AppPermission[] | undefined): boolean {
+    return !permissions || this.permissionService.hasAny(permissions);
   }
 
   isGroupOpen(item: SidebarMenuItem): boolean {

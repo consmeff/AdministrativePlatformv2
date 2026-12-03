@@ -1,0 +1,56 @@
+@use "../../../shared/list-page";
+
+.hall-select {
+  min-width: 220px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.filters-row {
+  display: grid;
+  grid-template-columns: minmax(240px, 420px) minmax(160px, 200px);
+  gap: 10px;
+}
+
+.fingers {
+  display: inline-flex;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--app-success);
+
+  &.partial {
+    color: var(--app-info);
+  }
+  &.none {
+    color: #b6c4dc;
+  }
+}
+
+.actions {
+  text-align: right;
+}
+
+.enroll-btn {
+  border: 1px solid #dbe8ff;
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: #fff;
+  color: #445e86;
+
+  &.primary {
+    border-color: var(--app-primary);
+    background: var(--app-primary);
+    color: #fff;
+  }
+}
+
+@media (max-width: 768px) {
+  .metrics,
+  .filters-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

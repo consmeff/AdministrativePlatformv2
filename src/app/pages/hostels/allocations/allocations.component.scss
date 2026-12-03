@@ -1,0 +1,27 @@
+@use "../../../shared/list-page";
+@use "../hostel-shared";
+
+.back-link {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.filters-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  p-select {
+    min-width: 200px;
+  }
+}
+
+:host ::ng-deep .wide {
+  display: flex;
+  width: 100%;
+
+  input,
+  ul {
+    width: 100%;
+  }
+}

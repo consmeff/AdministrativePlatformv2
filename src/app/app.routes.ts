@@ -1,12 +1,86 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { permissionGuard } from './guards/permission.guard';
 import {
   APP_PERMISSIONS,
   EXPENSE_VIEW_PERMISSIONS,
   INCOME_VIEW_PERMISSIONS,
+  ROLL_CALL_MODULE_PERMISSIONS,
+  ROLL_CALL_VIEW_PERMISSIONS,
   STAFF_VIEW_PERMISSIONS,
   STUDENT_VIEW_PERMISSIONS,
 } from './constants/permissions.constants';
+import { PermissionService } from './services/permission.service';
+
+/**
+ * Night roll call (angular-roll-call-guide.md). Each page has its own
+ * permission; the module itself opens for any of them.
+ */
+function rollCallRoutes(): Routes {
+  return [
+    {
+      // Land on the first page the user may open; enrollment staff often
+      // hold only the enrollment permission.
+      path: '',
+      pathMatch: 'full',
+      redirectTo: () => {
+        const permissions = inject(PermissionService);
+        if (permissions.hasAny(ROLL_CALL_VIEW_PERMISSIONS)) {
+          return 'sessions';
+        }
+        if (permissions.has(APP_PERMISSIONS.ENROLL_STUDENT_FINGERPRINTS)) {
+          return 'enrollment';
+        }
+        return 'reports';
+      },
+    },
+    {
+      path: 'sessions',
+      canActivate: [permissionGuard],
+      data: { permissions: ROLL_CALL_VIEW_PERMISSIONS },
+      loadComponent: () =>
+        import('./pages/roll-call/roll-calls/roll-calls.component').then(
+          (m) => m.RollCallsComponent,
+        ),
+    },
+    {
+      path: 'sessions/:id',
+      canActivate: [permissionGuard],
+      data: { permissions: ROLL_CALL_VIEW_PERMISSIONS },
+      loadComponent: () =>
+        import('./pages/roll-call/session/roll-call-session.component').then(
+          (m) => m.RollCallSessionComponent,
+        ),
+    },
+    {
+      path: 'enrollment',
+      canActivate: [permissionGuard],
+      data: { permissions: [APP_PERMISSIONS.ENROLL_STUDENT_FINGERPRINTS] },
+      loadComponent: () =>
+        import('./pages/roll-call/enrollment/fingerprint-enrollment.component').then(
+          (m) => m.FingerprintEnrollmentComponent,
+        ),
+    },
+    {
+      path: 'reports',
+      canActivate: [permissionGuard],
+      data: { permissions: [APP_PERMISSIONS.VIEW_NIGHT_ROLL_CALL_REPORTS] },
+      loadComponent: () =>
+        import('./pages/roll-call/reports/roll-call-reports.component').then(
+          (m) => m.RollCallReportsComponent,
+        ),
+    },
+    {
+      path: 'stations',
+      canActivate: [permissionGuard],
+      data: { permissions: [APP_PERMISSIONS.MANAGE_NIGHT_ROLL_CALL] },
+      loadComponent: () =>
+        import('./pages/roll-call/stations/stations.component').then(
+          (m) => m.StationsComponent,
+        ),
+    },
+  ];
+}
 
 /** Pages the Board and Provost portals both have. */
 function executiveRoutes(): Routes {
@@ -269,6 +343,41 @@ export const routes: Routes = [
           import('./pages/payment-record/payment-record.component').then(
             (m) => m.PaymentRecordComponent,
           ),
+      },
+      {
+        path: 'hostels',
+        canActivate: [permissionGuard],
+        data: { permissions: [APP_PERMISSIONS.MANAGE_HOSTELS] },
+        children: [
+          { path: '', redirectTo: 'halls', pathMatch: 'full' },
+          {
+            path: 'halls',
+            loadComponent: () =>
+              import('./pages/hostels/halls/halls.component').then(
+                (m) => m.HallsComponent,
+              ),
+          },
+          {
+            path: 'halls/:id',
+            loadComponent: () =>
+              import('./pages/hostels/hall-detail/hall-detail.component').then(
+                (m) => m.HallDetailComponent,
+              ),
+          },
+          {
+            path: 'allocations',
+            loadComponent: () =>
+              import('./pages/hostels/allocations/allocations.component').then(
+                (m) => m.AllocationsComponent,
+              ),
+          },
+        ],
+      },
+      {
+        path: 'roll-call',
+        canActivate: [permissionGuard],
+        data: { permissions: ROLL_CALL_MODULE_PERMISSIONS },
+        children: rollCallRoutes(),
       },
       {
         path: 'exam-management',

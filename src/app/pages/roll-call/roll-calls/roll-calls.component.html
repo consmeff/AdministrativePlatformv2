@@ -1,0 +1,239 @@
+<section class="rc-page">
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Night Roll Call</h3>
+      <p class="body-small subtitle">
+        {{ totalRecords().toLocaleString() }} roll calls
+      </p>
+    </div>
+    <app-button
+      *appHasPermission="takePermissions"
+      variant="primary"
+      iconClass="bi bi-plus-lg"
+      (buttonClick)="showOpenDialog()"
+    >
+      Open Roll Call
+    </app-button>
+  </div>
+
+  @if (station().kind === "checking") {
+    <div class="station-card body-small">Checking this station…</div>
+  }
+  @if (stationError(); as message) {
+    <div class="station-card warn body-small">
+      <i class="bi bi-exclamation-triangle"></i>
+      <span>
+        {{ message }} Scanning won’t work on this PC until it is set up again.
+      </span>
+      <a
+        *appHasPermission="managePermission"
+        routerLink="/pages/roll-call/stations"
+        >Set up station</a
+      >
+    </div>
+  }
+  @if (stationDevice(); as device) {
+    <div class="station-card body-small">
+      <i class="bi bi-pc-display"></i>
+      <span>
+        This PC is <strong>{{ device.name }}</strong> for
+        <strong>{{ device.hostel.name }}</strong
+        >.
+        @if (device.tonight) {
+          Tonight’s roll call is
+          {{ device.tonight.is_open ? "open" : "closed" }}.
+        } @else {
+          Tonight’s roll call hasn’t been opened.
+        }
+      </span>
+      @if (device.tonight) {
+        <a [routerLink]="['/pages/roll-call/sessions', device.tonight.id]">
+          {{ device.tonight.is_open ? "Take roll call" : "View" }}
+        </a>
+      } @else {
+        <app-button
+          *appHasPermission="takePermissions"
+          variant="primary"
+          [disabled]="opening()"
+          (buttonClick)="openStationRollCall(device)"
+        >
+          Open tonight’s roll call
+        </app-button>
+      }
+    </div>
+  }
+
+  <div class="filters-row">
+    <p-select
+      [options]="hostelOptions()"
+      [(ngModel)]="selectedHostel"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="All halls"
+      [filter]="hostels().length > 8"
+      (onChange)="onFilterChange()"
+    />
+    <label class="date-field">
+      <span class="body-xs">From</span>
+      <input
+        type="date"
+        class="app-modal-input"
+        [(ngModel)]="fromDate"
+        (change)="onFilterChange()"
+      />
+    </label>
+    <label class="date-field">
+      <span class="body-xs">To</span>
+      <input
+        type="date"
+        class="app-modal-input"
+        [(ngModel)]="toDate"
+        (change)="onFilterChange()"
+      />
+    </label>
+    <label class="check-field body-small">
+      <input
+        type="checkbox"
+        [(ngModel)]="openOnly"
+        (change)="onFilterChange()"
+      />
+      Open only
+    </label>
+    @if (fromDate || toDate) {
+      <button type="button" class="link-btn body-small" (click)="clearDates()">
+        Clear dates
+      </button>
+    }
+  </div>
+
+  <p-table
+    [value]="rollCalls()"
+    [loading]="loading()"
+    [tableStyle]="{ 'min-width': '56rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Night</th>
+        <th>Hall</th>
+        <th>Status</th>
+        <th class="num">Expected</th>
+        <th class="num">Present</th>
+        <th class="num">Absent</th>
+        <th class="num">Pending</th>
+        <th>Opened</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td class="cell-primary">{{ formatNight(row.date) }}</td>
+        <td>{{ row.hostel.name }}</td>
+        <td>
+          <app-status-indicator
+            [tone]="row.is_open ? 'pending' : 'neutral'"
+            [text]="statusText(row)"
+          />
+        </td>
+        <td class="num">{{ row.expected_count }}</td>
+        <td class="num present">{{ row.present_count }}</td>
+        <td class="num absent">{{ row.absent_count }}</td>
+        <td class="num">{{ row.is_open ? row.pending_count : "—" }}</td>
+        <td>
+          {{ formatTime(row.opened_at) }}
+          @if (row.closed_at) {
+            <span class="cell-secondary">
+              – {{ formatTime(row.closed_at) }}</span
+            >
+          }
+        </td>
+        <td>
+          <a
+            class="row-link"
+            [routerLink]="['/pages/roll-call/sessions', row.id]"
+            [attr.aria-label]="'Open roll call for ' + row.hostel.name"
+          >
+            {{ row.is_open ? "Take" : "View" }}
+            <i class="bi bi-chevron-right"></i>
+          </a>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="9" class="empty-cell">
+          {{ loading() ? "Loading…" : "No roll calls match these filters." }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <app-pagination
+    [visible]="totalRecords() > pageSize"
+    [first]="first()"
+    [rows]="pageSize"
+    [totalRecords]="totalRecords()"
+    [rowsPerPageOptions]="[pageSize]"
+    (pageChange)="onPageChange($event)"
+  />
+</section>
+
+<p-dialog
+  [visible]="openDialogVisible()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!opening()"
+  styleClass="app-modal-shell rc-dialog"
+  (onHide)="closeOpenDialog()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">Open roll call</h2>
+      <p class="body-small app-modal-subtitle">
+        A hall has one roll call per night. Before noon counts as the previous
+        night.
+      </p>
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Hall</span>
+      <p-select
+        [options]="hostels()"
+        [(ngModel)]="openHostel"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Select hall"
+        styleClass="app-modal-select"
+        appendTo="body"
+        [filter]="hostels().length > 8"
+      />
+    </div>
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">Night of</span>
+      <input type="date" class="app-modal-input" [(ngModel)]="openDate" />
+    </label>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="opening()"
+        [fullWidth]="true"
+        (buttonClick)="closeOpenDialog()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="primary"
+        [disabled]="opening() || openHostel === null"
+        [fullWidth]="true"
+        (buttonClick)="confirmOpen()"
+      >
+        {{ opening() ? "Opening…" : "Open Roll Call" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>

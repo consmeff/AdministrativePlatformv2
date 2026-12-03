@@ -56,8 +56,35 @@ describe('PermissionService', () => {
     expect(service.has(APP_PERMISSIONS.VIEW_PAYMENTS)).toBeFalse();
   });
 
-  it('grants nothing to other user types with no permissions', () => {
+  it('grants nothing to lecturers or HODs with no permissions', () => {
     service.setFromLogin([], [], 'Lecturer');
     expect(service.grantedPermissions()).toEqual([]);
+    service.setFromLogin([], [], 'HOD');
+    expect(service.grantedPermissions()).toEqual([]);
+  });
+
+  it('grants an admin the roll call and hostel modules with no permissions', () => {
+    service.setFromLogin([], [], 'Admin');
+
+    expect(service.has(APP_PERMISSIONS.TAKE_NIGHT_ROLL_CALL)).toBeTrue();
+    expect(service.has(APP_PERMISSIONS.MANAGE_NIGHT_ROLL_CALL)).toBeTrue();
+    expect(
+      service.has(APP_PERMISSIONS.VIEW_NIGHT_ROLL_CALL_REPORTS),
+    ).toBeTrue();
+    expect(service.has(APP_PERMISSIONS.ENROLL_STUDENT_FINGERPRINTS)).toBeTrue();
+    expect(service.has(APP_PERMISSIONS.MANAGE_HOSTELS)).toBeTrue();
+  });
+
+  it('lets an admin’s issued permissions replace the fallback', () => {
+    service.setFromLogin(
+      [APP_PERMISSIONS.VIEW_NIGHT_ROLL_CALL_REPORTS],
+      [],
+      'Admin',
+    );
+
+    expect(
+      service.has(APP_PERMISSIONS.VIEW_NIGHT_ROLL_CALL_REPORTS),
+    ).toBeTrue();
+    expect(service.has(APP_PERMISSIONS.MANAGE_NIGHT_ROLL_CALL)).toBeFalse();
   });
 });

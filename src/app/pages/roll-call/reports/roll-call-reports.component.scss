@@ -1,0 +1,66 @@
+@use "../../../shared/list-page";
+
+.tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid #dbe8ff;
+  border-radius: 8px;
+  overflow: hidden;
+
+  button {
+    border: 0;
+    padding: 8px 14px;
+    background: #fff;
+    color: #445e86;
+
+    &.active {
+      background: var(--app-primary);
+      color: #fff;
+    }
+  }
+}
+
+.filters-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  p-select {
+    min-width: 180px;
+  }
+}
+
+:host ::ng-deep .student-search {
+  min-width: min(360px, 100%);
+
+  input {
+    width: 100%;
+  }
+}
+
+.absences {
+  font-weight: 700;
+  color: var(--app-danger);
+}
+
+.rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar {
+  flex: 1;
+  max-width: 160px;
+  height: 8px;
+  border-radius: 4px;
+  background: #eef2f8;
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--app-success);
+  }
+}

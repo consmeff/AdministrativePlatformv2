@@ -1,0 +1,212 @@
+@use "../../../shared/list-page";
+
+.back-link {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.head-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: #8fa0c0;
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.count {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #8fa0c0;
+
+  strong {
+    font-size: 24px;
+    color: #1a2f59;
+  }
+
+  &.present strong {
+    color: var(--app-success);
+  }
+  &.absent strong {
+    color: var(--app-danger);
+  }
+  &.pending strong {
+    color: var(--app-info);
+  }
+}
+
+.layout {
+  display: grid;
+  gap: 16px;
+
+  &.with-scan {
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.scan-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+
+  h4 {
+    margin: 0;
+  }
+}
+
+.reader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 8px;
+  border-radius: 10px;
+  background: #f7faff;
+  text-align: center;
+  color: #445e86;
+
+  .bi {
+    font-size: 44px;
+    color: #b6c4dc;
+  }
+
+  &[data-state="listening"] .bi {
+    color: var(--app-primary);
+  }
+}
+
+.hint {
+  margin: 0;
+  color: #8a5a00;
+}
+
+.feedback {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: #f7faff;
+  transition: border-color 0.3s;
+
+  > .bi {
+    font-size: 26px;
+  }
+  &.ok > .bi {
+    color: var(--app-success);
+  }
+  &.repeat > .bi {
+    color: var(--app-link);
+  }
+  &.bad > .bi {
+    color: var(--app-danger);
+  }
+  &.flash.ok {
+    border-color: var(--app-success);
+  }
+  &.flash.repeat {
+    border-color: var(--app-link);
+  }
+  &.flash.bad {
+    border-color: var(--app-danger);
+  }
+}
+
+.fb-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a2f59;
+}
+
+.fb-status {
+  font-weight: 600;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.list-tools {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tabs,
+.toggle {
+  display: inline-flex;
+  border: 1px solid #dbe8ff;
+  border-radius: 8px;
+  overflow: hidden;
+
+  button {
+    border: 0;
+    padding: 7px 12px;
+    background: #fff;
+    color: #445e86;
+
+    &.active {
+      background: var(--app-primary);
+      color: #fff;
+    }
+  }
+}
+
+.badge {
+  margin-left: 4px;
+  font-weight: 600;
+}
+
+.history-link {
+  margin-left: 6px;
+}
+
+.note {
+  max-width: 220px;
+  color: #445e86;
+}
+
+.confirm-copy {
+  margin: 0;
+  color: #445e86;
+}
+
+:host ::ng-deep .rc-dialog {
+  width: min(480px, calc(100vw - 2rem));
+}
+
+@media (max-width: 991px) {
+  .layout.with-scan,
+  .counts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .layout.with-scan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

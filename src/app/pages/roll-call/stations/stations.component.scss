@@ -1,0 +1,86 @@
+@use "../../../shared/list-page";
+
+.this-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #dbe8ff;
+  border-radius: 12px;
+  background: #f7faff;
+  color: #445e86;
+
+  p {
+    margin: 0;
+  }
+}
+
+.pc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  h4 {
+    margin: 0;
+  }
+}
+
+.key-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 520px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filters-row p-select {
+  min-width: 220px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.this-tag {
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #e6f4ea;
+  color: var(--app-success);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  color: #445e86;
+}
+
+.key-box {
+  display: block;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f2f6fd;
+  color: #1a2f59;
+  word-break: break-all;
+  user-select: all;
+}
+
+.saved {
+  color: var(--app-success);
+}
+
+.confirm-copy {
+  margin: 0;
+  color: #445e86;
+}
+
+:host ::ng-deep .rc-dialog {
+  width: min(480px, calc(100vw - 2rem));
+}

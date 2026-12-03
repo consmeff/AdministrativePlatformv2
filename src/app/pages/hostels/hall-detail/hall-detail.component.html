@@ -1,0 +1,415 @@
+<section class="rc-page">
+  <a class="back-link body-small" routerLink="/pages/hostels/halls">
+    <i class="bi bi-arrow-left"></i> All halls
+  </a>
+
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">{{ hall()?.name ?? "Hall" }}</h3>
+      @if (hall(); as h) {
+        <p class="body-small subtitle">
+          {{ h.number_of_rooms }} rooms · {{ h.occupied_beds }} of
+          {{ h.total_beds }} beds occupied · {{ h.available_beds }} free
+        </p>
+      }
+    </div>
+    <div class="head-actions">
+      <app-button
+        variant="outline"
+        iconClass="bi bi-person-lines-fill"
+        routerLink="/pages/hostels/allocations"
+        [queryParams]="{ hostel: hallId }"
+      >
+        Allocations
+      </app-button>
+      <app-button
+        variant="primary"
+        iconClass="bi bi-plus-lg"
+        (buttonClick)="openCreate()"
+      >
+        Add Room
+      </app-button>
+    </div>
+  </div>
+
+  <app-search-input
+    class="search"
+    placeholder="Search room number"
+    [model]="searchTerm()"
+    (modelChange)="searchTerm.set($event)"
+  />
+
+  <p-table
+    [value]="visibleRooms()"
+    [loading]="loading()"
+    [tableStyle]="{ 'min-width': '44rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Room</th>
+        <th class="num">Beds</th>
+        <th class="num">Occupied</th>
+        <th class="num">Free</th>
+        <th>Occupancy</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td class="cell-primary">{{ row.room_number }}</td>
+        <td class="num">{{ row.bed_count }}</td>
+        <td class="num">{{ row.occupied_beds }}</td>
+        <td class="num">{{ row.available_beds }}</td>
+        <td>
+          <div class="rate">
+            <div class="bar">
+              <span [style.width.%]="occupancy(row) * 100"></span>
+            </div>
+            <span class="body-xs">{{ occupancy(row) | percent }}</span>
+          </div>
+        </td>
+        <td>
+          <div class="row-actions">
+            <button
+              type="button"
+              class="icon-btn"
+              title="Beds"
+              [attr.aria-label]="'Beds in room ' + row.room_number"
+              (click)="openBeds(row)"
+            >
+              <i class="bi bi-grid-3x2-gap"></i>
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              title="Change bed count"
+              [attr.aria-label]="'Change bed count for room ' + row.room_number"
+              (click)="openResize(row)"
+            >
+              <i class="bi bi-arrows-angle-expand"></i>
+            </button>
+            <button
+              type="button"
+              class="icon-btn danger"
+              title="Delete"
+              [attr.aria-label]="'Delete room ' + row.room_number"
+              (click)="askDelete(row)"
+            >
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="6" class="empty-cell">
+          {{ loading() ? "Loading…" : "No rooms yet." }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<!-- Add room / change bed count / delete -->
+<p-dialog
+  [visible]="
+    dialog() === 'create' || dialog() === 'resize' || dialog() === 'delete'
+  "
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!saving()"
+  styleClass="app-modal-shell hostel-dialog"
+  (onHide)="closeDialog()"
+>
+  <ng-template pTemplate="header">
+    <h2 class="title-small app-modal-title">
+      @switch (dialog()) {
+        @case ("create") {
+          Add room
+        }
+        @case ("resize") {
+          Room {{ target()?.room_number }}: bed count
+        }
+        @default {
+          Delete room {{ target()?.room_number }}?
+        }
+      }
+    </h2>
+  </ng-template>
+
+  @switch (dialog()) {
+    @case ("create") {
+      <div class="app-modal-content">
+        <label class="app-modal-field">
+          <span class="label-small app-modal-label">Room number</span>
+          <input
+            class="app-modal-input"
+            type="text"
+            maxlength="30"
+            placeholder="e.g. QA-101"
+            [(ngModel)]="formRoomNumber"
+          />
+        </label>
+        <label class="app-modal-field">
+          <span class="label-small app-modal-label">Beds</span>
+          <input
+            class="app-modal-input"
+            type="number"
+            min="1"
+            max="50"
+            [(ngModel)]="formBedCount"
+          />
+          <small class="body-xs hint"
+            >Beds 1 to {{ formBedCount || "N" }} are created.</small
+          >
+        </label>
+      </div>
+    }
+    @case ("resize") {
+      <div class="app-modal-content">
+        <label class="app-modal-field">
+          <span class="label-small app-modal-label">Beds in this room</span>
+          <input
+            class="app-modal-input"
+            type="number"
+            min="0"
+            max="50"
+            [(ngModel)]="formBedCount"
+          />
+          <small class="body-xs hint">
+            Adds or removes beds in this room only. Removing fails if too many
+            beds are occupied.
+          </small>
+        </label>
+      </div>
+    }
+    @default {
+      <p class="body-small confirm-copy">
+        Room <strong>{{ target()?.room_number }}</strong> and its beds will be
+        deleted. This is refused while any student is allocated there.
+      </p>
+    }
+  }
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="saving()"
+        [fullWidth]="true"
+        (buttonClick)="closeDialog()"
+      >
+        Cancel
+      </app-button>
+      @switch (dialog()) {
+        @case ("create") {
+          <app-button
+            variant="primary"
+            [disabled]="saving() || !createValid"
+            [fullWidth]="true"
+            (buttonClick)="saveCreate()"
+          >
+            {{ saving() ? "Saving…" : "Add Room" }}
+          </app-button>
+        }
+        @case ("resize") {
+          <app-button
+            variant="primary"
+            [disabled]="saving() || formBedCount === target()?.bed_count"
+            [fullWidth]="true"
+            (buttonClick)="saveResize()"
+          >
+            {{ saving() ? "Saving…" : "Save" }}
+          </app-button>
+        }
+        @default {
+          <app-button
+            variant="danger"
+            [disabled]="saving()"
+            [fullWidth]="true"
+            (buttonClick)="confirmDelete()"
+          >
+            {{ saving() ? "Deleting…" : "Delete" }}
+          </app-button>
+        }
+      }
+    </div>
+  </ng-template>
+</p-dialog>
+
+<!-- Beds of one room -->
+<p-dialog
+  [visible]="dialog() === 'beds'"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!adding()"
+  styleClass="app-modal-shell beds-dialog"
+  (onHide)="closeDialog()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">
+        Room {{ target()?.room_number }}: beds
+      </h2>
+      <p class="body-small app-modal-subtitle">
+        A bed out of service can’t be allocated. An occupied bed can’t be
+        deleted.
+      </p>
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    @if (bedsLoading() && beds().length === 0) {
+      <p class="body-small hint">Loading…</p>
+    } @else if (beds().length === 0) {
+      <p class="body-small hint">No beds in this room.</p>
+    } @else {
+      <ul class="beds">
+        @for (bed of beds(); track bed.id) {
+          <li>
+            @if (renamingBed() === bed.id) {
+              <input
+                class="app-modal-input rename"
+                type="text"
+                maxlength="20"
+                [attr.aria-label]="'New number for bed ' + bed.bed_number"
+                [(ngModel)]="renameValue"
+                (keydown.enter)="saveRename(bed)"
+                (keydown.escape)="cancelRename()"
+              />
+              <button
+                type="button"
+                class="link-btn body-small"
+                (click)="saveRename(bed)"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                class="link-btn body-small"
+                (click)="cancelRename()"
+              >
+                Cancel
+              </button>
+            } @else {
+              <span class="bed-name">Bed {{ bed.bed_number }}</span>
+              <app-status-indicator
+                [tone]="bedStatus(bed).tone"
+                [text]="bedStatus(bed).text"
+              />
+              <span class="spacer"></span>
+              @if (confirmDeleteBed() === bed.id) {
+                <button
+                  type="button"
+                  class="link-btn danger body-small"
+                  [disabled]="bedBusy() !== null"
+                  (click)="deleteBed(bed)"
+                >
+                  {{ bedBusy() === bed.id ? "Deleting…" : "Delete" }}
+                </button>
+                <button
+                  type="button"
+                  class="link-btn body-small"
+                  (click)="confirmDeleteBed.set(null)"
+                >
+                  Keep
+                </button>
+              } @else {
+                @if (!bed.is_occupied) {
+                  <button
+                    type="button"
+                    class="link-btn body-small"
+                    [disabled]="bedBusy() !== null"
+                    (click)="toggleService(bed)"
+                  >
+                    {{
+                      bed.is_available
+                        ? "Take out of service"
+                        : "Put back in service"
+                    }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title="Rename"
+                  [attr.aria-label]="'Rename bed ' + bed.bed_number"
+                  (click)="startRename(bed)"
+                >
+                  <i class="bi bi-pencil"></i>
+                </button>
+                @if (!bed.is_occupied) {
+                  <button
+                    type="button"
+                    class="icon-btn danger"
+                    title="Delete"
+                    [attr.aria-label]="'Delete bed ' + bed.bed_number"
+                    (click)="confirmDeleteBed.set(bed.id)"
+                  >
+                    <i class="bi bi-trash"></i>
+                  </button>
+                }
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="add-beds">
+      <span class="label-small app-modal-label">Add beds</span>
+      <div class="add-row">
+        <select
+          class="app-modal-input mode"
+          [(ngModel)]="addMode"
+          aria-label="How to add beds"
+        >
+          <option value="count">Next numbers</option>
+          <option value="named">Named bed</option>
+        </select>
+        @if (addMode === "count") {
+          <input
+            class="app-modal-input"
+            type="number"
+            min="1"
+            max="20"
+            aria-label="How many beds"
+            [(ngModel)]="addCount"
+          />
+        } @else {
+          <input
+            class="app-modal-input"
+            type="text"
+            maxlength="20"
+            placeholder="e.g. 4A"
+            aria-label="Bed number"
+            [(ngModel)]="addBedNumber"
+          />
+        }
+        <app-button
+          variant="primary"
+          [disabled]="adding() || !addValid"
+          (buttonClick)="addBeds()"
+        >
+          {{ adding() ? "Adding…" : "Add" }}
+        </app-button>
+      </div>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="adding()"
+        [fullWidth]="true"
+        (buttonClick)="closeDialog()"
+      >
+        Done
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
