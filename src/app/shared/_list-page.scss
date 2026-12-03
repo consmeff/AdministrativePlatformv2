@@ -1,0 +1,98 @@
+// Shared by the roll call and hostel pages. Kept small: every component that
+// imports it pays for it against the per-component style budget.
+
+.rc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  color: #8fa0c0;
+}
+
+.cell-primary {
+  color: #1a2f59;
+  font-weight: 600;
+}
+
+.cell-secondary {
+  color: #8fa0c0;
+  font-size: 13px;
+}
+
+.num {
+  text-align: right;
+}
+
+.empty-cell {
+  text-align: center;
+  color: #8fa0c0;
+  padding: 28px 0;
+}
+
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--app-link);
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #dbe8ff;
+  border-radius: 8px;
+  background: #fff;
+  color: #445e86;
+
+  &:hover {
+    border-color: var(--app-primary);
+    color: var(--app-primary);
+  }
+
+  &.danger:hover {
+    border-color: var(--app-danger);
+    color: var(--app-danger);
+  }
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f2f6fd;
+  color: #445e86;
+
+  &.warn {
+    background: #fff6e5;
+    color: #8a5a00;
+  }
+
+  &.error {
+    background: #fdecea;
+    color: var(--app-danger);
+  }
+}
+
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #8fa0c0;
+}

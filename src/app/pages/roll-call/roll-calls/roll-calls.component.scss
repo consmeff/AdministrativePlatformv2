@@ -1,0 +1,61 @@
+@use "../../../shared/list-page";
+
+.station-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid #dbe8ff;
+  border-radius: 10px;
+  background: #f7faff;
+  color: #445e86;
+
+  span {
+    flex: 1;
+    min-width: 220px;
+  }
+
+  &.warn {
+    border-color: #f5d9a8;
+    background: #fff9ee;
+    color: #8a5a00;
+  }
+}
+
+.filters-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  p-select {
+    min-width: 200px;
+  }
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  color: #445e86;
+}
+
+.present {
+  color: var(--app-success);
+}
+
+.absent {
+  color: var(--app-danger);
+}
+
+.row-link {
+  white-space: nowrap;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:host ::ng-deep .rc-dialog {
+  width: min(460px, calc(100vw - 2rem));
+}

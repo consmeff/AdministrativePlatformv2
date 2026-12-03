@@ -1,0 +1,23 @@
+@use "../../../shared/list-page";
+@use "../hostel-shared";
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.muted {
+  margin: 0;
+  color: #8fa0c0;
+}
+
+:host ::ng-deep .app-modal-select {
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

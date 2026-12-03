@@ -1,0 +1,115 @@
+<section class="rc-page">
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Fingerprint Enrollment</h3>
+      <p class="body-small subtitle">
+        Enroll two fingers per student, four captures each.
+      </p>
+    </div>
+    <p-select
+      [options]="hostels()"
+      [(ngModel)]="selectedHostel"
+      optionLabel="name"
+      optionValue="id"
+      placeholder="Select hall"
+      class="hall-select"
+      [filter]="hostels().length > 8"
+      (onChange)="onHostelChange()"
+    />
+  </div>
+
+  @if (status(); as s) {
+    <div class="metrics">
+      <app-metric-card title="Students in hall" [value]="s.total" />
+      <app-metric-card
+        title="Enrolled"
+        [value]="s.enrolled"
+        [subtext]="s.total ? (s.enrolled / s.total | percent) + ' of hall' : ''"
+      />
+      <app-metric-card title="Not enrolled" [value]="s.not_enrolled" />
+    </div>
+  }
+
+  <div class="filters-row">
+    <app-search-input
+      placeholder="Search name, matric no. or room"
+      [model]="searchTerm()"
+      (modelChange)="searchTerm.set($event)"
+    />
+    <p-select
+      [options]="filterOptions"
+      [ngModel]="filter()"
+      (ngModelChange)="filter.set($event)"
+      optionLabel="label"
+      optionValue="value"
+    />
+  </div>
+
+  <p-table
+    [value]="rows()"
+    [loading]="loading()"
+    [tableStyle]="{ 'min-width': '44rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Room</th>
+        <th>Bed</th>
+        <th>Student</th>
+        <th>Fingers</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>{{ row.room_number }}</td>
+        <td>{{ row.bed_number }}</td>
+        <td>
+          <div class="cell-primary">{{ studentName(row.student) }}</div>
+          <div class="cell-secondary">
+            {{ row.student.matriculation_number }}
+          </div>
+        </td>
+        <td>
+          <span
+            class="fingers"
+            [class.none]="row.fingers_enrolled === 0"
+            [class.partial]="row.fingers_enrolled === 1"
+          >
+            <i class="bi bi-fingerprint"></i> {{ row.fingers_enrolled }}
+          </span>
+        </td>
+        <td class="actions">
+          <button
+            type="button"
+            class="enroll-btn body-small"
+            [class.primary]="row.fingers_enrolled === 0 && canEnroll"
+            (click)="openRow(row)"
+          >
+            {{ row.fingers_enrolled === 0 && canEnroll ? "Enroll" : "Manage" }}
+          </button>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="5" class="empty-cell">
+          @if (loading()) {
+            Loading…
+          } @else if (selectedHostel === null) {
+            Choose a hall to start.
+          } @else {
+            No students match.
+          }
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<app-enroll-dialog
+  [visible]="dialogRow() !== null"
+  [row]="dialogRow()"
+  [canEnroll]="canEnroll"
+  (closed)="closeDialog()"
+  (changed)="onFingersChanged($event)"
+/>

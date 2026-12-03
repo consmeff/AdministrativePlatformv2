@@ -34,7 +34,50 @@ export const APP_PERMISSIONS = {
   VIEW_EXPENSES: 'View expenses',
   CREATE_EXPENSES: 'Create expenses',
   VIEW_STUDENTS: 'View students',
+  // Night roll call (see angular-roll-call-guide.md). Issued once the backend
+  // runs `create_default_permissions` and they are added to roles.
+  TAKE_NIGHT_ROLL_CALL: 'Take night roll call',
+  MANAGE_NIGHT_ROLL_CALL: 'Manage night roll call',
+  VIEW_NIGHT_ROLL_CALL_REPORTS: 'View night roll call reports',
+  ENROLL_STUDENT_FINGERPRINTS: 'Enroll student fingerprints',
+  // Hostels, allocation and exeat (see angular-hostel-guide.md).
+  MANAGE_HOSTELS: 'Manage hostels and allocations',
+  VIEW_HOSTELS: 'View hostels and allocations',
+  APPROVE_EXEATS: 'Approve exeat requests',
+  VIEW_EXEATS: 'View exeat requests',
+  SIGN_EXEATS: 'Sign students out/in on exeat',
 } as const;
+
+/** Read hall, allocation and reallocation lists. */
+export const HOSTEL_VIEW_PERMISSIONS: AppPermission[] = [
+  APP_PERMISSIONS.MANAGE_HOSTELS,
+  APP_PERMISSIONS.VIEW_HOSTELS,
+];
+
+/** Any exeat permission opens the exeat screens. */
+export const EXEAT_PERMISSIONS: AppPermission[] = [
+  APP_PERMISSIONS.APPROVE_EXEATS,
+  APP_PERMISSIONS.VIEW_EXEATS,
+  APP_PERMISSIONS.SIGN_EXEATS,
+];
+
+/** Open, close and scan tonight's roll call. */
+export const ROLL_CALL_TAKE_PERMISSIONS: AppPermission[] = [
+  APP_PERMISSIONS.TAKE_NIGHT_ROLL_CALL,
+  APP_PERMISSIONS.MANAGE_NIGHT_ROLL_CALL,
+];
+
+/** Anything that lets the user see roll call lists. */
+export const ROLL_CALL_VIEW_PERMISSIONS: AppPermission[] = [
+  ...ROLL_CALL_TAKE_PERMISSIONS,
+  APP_PERMISSIONS.VIEW_NIGHT_ROLL_CALL_REPORTS,
+];
+
+/** Every roll call permission; any one of them shows the module. */
+export const ROLL_CALL_MODULE_PERMISSIONS: AppPermission[] = [
+  ...ROLL_CALL_VIEW_PERMISSIONS,
+  APP_PERMISSIONS.ENROLL_STUDENT_FINGERPRINTS,
+];
 
 /** The student list with each student's school-fee position. */
 /**
@@ -87,20 +130,39 @@ const PROVOST_DEFAULT_PERMISSIONS: AppPermission[] = [
 ];
 
 /**
+ * The night roll call, hostel and exeat modules for admin users while the
+ * backend issues no permissions. Admins run these modules, so they get all
+ * of them; once real permissions arrive, they replace this.
+ */
+const ADMIN_DEFAULT_PERMISSIONS: AppPermission[] = [
+  ...ROLL_CALL_MODULE_PERMISSIONS,
+  ...HOSTEL_VIEW_PERMISSIONS,
+  ...EXEAT_PERMISSIONS,
+];
+
+/**
  * Fallback permissions for a `user_type`. Matching mirrors
- * PortalContextService: provost is checked before board.
+ * PortalContextService: provost is checked before board, and any type that
+ * isn't provost, board, HOD or lecturer is an admin.
  */
 export function defaultPermissionsForUserType(
   userType: string | null | undefined,
 ): AppPermission[] {
-  const normalized = userType?.toLowerCase() ?? '';
+  const normalized = userType?.toLowerCase().trim() ?? '';
   if (normalized.includes('provost')) {
     return [...PROVOST_DEFAULT_PERMISSIONS];
   }
   if (normalized.includes('board')) {
     return [...BOARD_DEFAULT_PERMISSIONS];
   }
-  return [];
+  if (
+    !normalized ||
+    normalized.includes('hod') ||
+    normalized.includes('lecturer')
+  ) {
+    return [];
+  }
+  return [...ADMIN_DEFAULT_PERMISSIONS];
 }
 
 export const APP_PERMISSION_LIST: AppPermission[] =

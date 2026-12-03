@@ -1,0 +1,61 @@
+<div class="app-modal-field">
+  <span class="label-small app-modal-label">Hall</span>
+  <p-select
+    [options]="halls"
+    [(ngModel)]="hall"
+    optionLabel="name"
+    optionValue="id"
+    placeholder="Select hall"
+    styleClass="app-modal-select"
+    appendTo="body"
+    [filter]="halls.length > 8"
+    [disabled]="disabled"
+    (onChange)="onHallChange()"
+  />
+</div>
+<div class="app-modal-field">
+  <span class="label-small app-modal-label">Room</span>
+  <p-select
+    [options]="rooms()"
+    [(ngModel)]="room"
+    optionLabel="room_number"
+    optionValue="id"
+    [placeholder]="
+      loadingRooms()
+        ? 'Loading rooms…'
+        : hall === null
+          ? 'Choose a hall first'
+          : rooms().length
+            ? 'Select room'
+            : 'No room has a free bed'
+    "
+    styleClass="app-modal-select"
+    appendTo="body"
+    [filter]="rooms().length > 8"
+    filterBy="room_number"
+    [disabled]="disabled || hall === null || !rooms().length"
+    (onChange)="onRoomChange()"
+  >
+    <ng-template let-r pTemplate="item">{{ roomLabel(r) }}</ng-template>
+  </p-select>
+</div>
+<div class="app-modal-field">
+  <span class="label-small app-modal-label">Bed</span>
+  <p-select
+    [options]="beds()"
+    [(ngModel)]="bed"
+    optionLabel="bed_number"
+    optionValue="id"
+    [placeholder]="
+      loadingBeds()
+        ? 'Loading beds…'
+        : room === null
+          ? 'Choose a room first'
+          : 'Select bed'
+    "
+    styleClass="app-modal-select"
+    appendTo="body"
+    [disabled]="disabled || room === null || !beds().length"
+    (onChange)="onBedChange()"
+  />
+</div>

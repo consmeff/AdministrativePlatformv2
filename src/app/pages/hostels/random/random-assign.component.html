@@ -1,0 +1,263 @@
+<section class="rc-page">
+  <a class="back-link body-small" routerLink="/pages/hostels/allocations">
+    <i class="bi bi-arrow-left"></i> Allocations
+  </a>
+
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Random Assignment</h3>
+      <p class="body-small subtitle">
+        Places students without a bed into free beds. A room never gets two
+        genders, and a gendered hall never gets the other gender.
+      </p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="grid">
+      @for (
+        group of [
+          { kind: "departments", label: "Departments" },
+          { kind: "levels", label: "Levels" },
+          { kind: "programs", label: "Programs" },
+        ];
+        track group.kind
+      ) {
+        <div class="app-modal-field">
+          <span class="label-small app-modal-label">{{ group.label }}</span>
+          @if ($any(options())[group.kind] === null) {
+            <input
+              class="app-modal-input"
+              type="text"
+              placeholder="Couldn’t load the list. Type ids, e.g. 3, 4"
+              [(ngModel)]="$any(typedIds)[group.kind]"
+              (ngModelChange)="onFiltersChange()"
+            />
+          } @else {
+            @switch (group.kind) {
+              @case ("departments") {
+                <p-multiselect
+                  [options]="options().departments ?? []"
+                  [(ngModel)]="departmentIds"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Any"
+                  [filter]="true"
+                  display="chip"
+                  styleClass="app-modal-select"
+                  (onChange)="onFiltersChange()"
+                />
+              }
+              @case ("levels") {
+                <p-multiselect
+                  [options]="options().levels ?? []"
+                  [(ngModel)]="levelIds"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Any"
+                  display="chip"
+                  styleClass="app-modal-select"
+                  (onChange)="onFiltersChange()"
+                />
+              }
+              @default {
+                <p-multiselect
+                  [options]="options().programs ?? []"
+                  [(ngModel)]="programIds"
+                  optionLabel="name"
+                  optionValue="id"
+                  placeholder="Any"
+                  display="chip"
+                  styleClass="app-modal-select"
+                  (onChange)="onFiltersChange()"
+                />
+              }
+            }
+          }
+        </div>
+      }
+
+      <div class="app-modal-field">
+        <span class="label-small app-modal-label">Gender</span>
+        <p-select
+          [options]="genderOptions"
+          [(ngModel)]="gender"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="app-modal-select"
+          (onChange)="onFiltersChange()"
+        />
+      </div>
+      <div class="app-modal-field">
+        <span class="label-small app-modal-label">Halls</span>
+        <p-multiselect
+          [options]="halls()"
+          [(ngModel)]="hallIds"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Every hall"
+          display="chip"
+          styleClass="app-modal-select"
+          (onChange)="onFiltersChange()"
+        />
+      </div>
+      <label class="app-modal-field">
+        <span class="label-small app-modal-label">At most (optional)</span>
+        <input
+          class="app-modal-input"
+          type="number"
+          min="1"
+          placeholder="No limit"
+          [(ngModel)]="maxStudents"
+          (ngModelChange)="onFiltersChange()"
+        />
+      </label>
+    </div>
+
+    @if (!hasGroup) {
+      <p class="body-xs muted">
+        Choose at least one department, level or program, so the whole school is
+        never assigned by accident.
+      </p>
+    }
+
+    <div class="row-actions">
+      <app-button
+        variant="primary"
+        iconClass="bi bi-eye"
+        [disabled]="busy() !== null || !hasGroup"
+        (buttonClick)="preview()"
+      >
+        {{ busy() === "preview" ? "Previewing…" : "Preview" }}
+      </app-button>
+    </div>
+
+    @if (error(); as message) {
+      <div class="notice error body-small">
+        <i class="bi bi-x-circle"></i> {{ message }}
+      </div>
+    }
+  </div>
+
+  @if (result(); as r) {
+    <div class="panel">
+      <div class="notice body-small" [class.warn]="r.dry_run">
+        <i
+          class="bi"
+          [class.bi-eye]="r.dry_run"
+          [class.bi-check-circle]="!r.dry_run"
+        ></i>
+        {{ r.message }}
+      </div>
+      <div class="chips body-small">
+        <span>{{ r.matched_students }} matched</span>
+        <span class="ok">{{ r.assigned_count }} placed</span>
+        <span class="bad">{{ r.unassigned_count }} not placed</span>
+        @for (h of r.by_hostel; track h.hostel) {
+          <span>{{ h.hostel }}: {{ h.count }}</span>
+        }
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="body-small"
+          [class.active]="tab() === 'assigned'"
+          [attr.aria-selected]="tab() === 'assigned'"
+          (click)="tab.set('assigned')"
+        >
+          {{ r.dry_run ? "Would be placed" : "Placed" }} ({{
+            r.assigned_count
+          }})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="body-small"
+          [class.active]="tab() === 'unassigned'"
+          [attr.aria-selected]="tab() === 'unassigned'"
+          (click)="tab.set('unassigned')"
+        >
+          Unassigned ({{ r.unassigned_count }})
+        </button>
+      </div>
+
+      @if (tab() === "assigned") {
+        <p-table
+          [value]="sortedAssignments()"
+          [paginator]="sortedAssignments().length > 25"
+          [rows]="25"
+          [tableStyle]="{ 'min-width': '48rem' }"
+        >
+          <ng-template pTemplate="header">
+            <tr>
+              <th>Student</th>
+              <th>Department / Level</th>
+              <th>Gender</th>
+              <th>Hall</th>
+              <th>Room</th>
+              <th>Bed</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-row>
+            <tr>
+              <td class="cell-primary">{{ studentRefLabel(row.student) }}</td>
+              <td>{{ row.department || "—" }} · {{ row.level || "—" }}</td>
+              <td>{{ row.gender }}</td>
+              <td>{{ row.hostel }}</td>
+              <td>{{ row.room_number }}</td>
+              <td>{{ row.bed_number }}</td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr>
+              <td colspan="6" class="empty-cell">Nobody could be placed.</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      } @else {
+        <p-table [value]="r.unassigned" [tableStyle]="{ 'min-width': '36rem' }">
+          <ng-template pTemplate="header">
+            <tr>
+              <th>Student</th>
+              <th>Reason</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-row>
+            <tr>
+              <td class="cell-primary">{{ studentRefLabel(row.student) }}</td>
+              <td>{{ row.reason }}</td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr>
+              <td colspan="2" class="empty-cell">Everyone was placed.</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      }
+
+      @if (r.dry_run) {
+        <div class="row-actions">
+          <app-button
+            variant="primary"
+            iconClass="bi bi-check2"
+            [disabled]="busy() !== null || r.assigned_count === 0"
+            (buttonClick)="confirm()"
+          >
+            {{ busy() === "save" ? "Saving…" : "Confirm and Save" }}
+          </app-button>
+          <app-button
+            variant="outline"
+            iconClass="bi bi-shuffle"
+            [disabled]="busy() !== null"
+            (buttonClick)="shuffle()"
+          >
+            Shuffle Again
+          </app-button>
+        </div>
+      }
+    </div>
+  }
+</section>

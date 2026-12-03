@@ -1,0 +1,55 @@
+@use "../../../shared/list-page";
+@use "../hostel-shared";
+
+.panel {
+  p,
+  h4 {
+    margin: 0;
+  }
+}
+
+.row-actions {
+  align-items: center;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+}
+
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--app-primary);
+  border-radius: 8px;
+  color: var(--app-primary);
+  cursor: pointer;
+
+  input {
+    display: none;
+  }
+
+  &.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.file-name,
+.muted {
+  color: #8fa0c0;
+}
+
+.action {
+  text-transform: capitalize;
+  font-weight: 600;
+
+  &[data-action="moved"] {
+    color: var(--app-info);
+  }
+  &[data-action="assigned"] {
+    color: var(--app-success);
+  }
+}
