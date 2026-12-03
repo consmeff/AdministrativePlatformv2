@@ -1,0 +1,364 @@
+<section class="rc-page">
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Roll Call Stations</h3>
+      <p class="body-small subtitle">
+        Each hall PC is registered once. Scans are only accepted from a station,
+        for its own hall.
+      </p>
+    </div>
+    <app-button
+      variant="primary"
+      iconClass="bi bi-plus-lg"
+      (buttonClick)="openCreate()"
+    >
+      Register Station
+    </app-button>
+  </div>
+
+  <div class="this-pc">
+    <div class="pc-head">
+      <i class="bi bi-pc-display"></i>
+      <h4 class="label-small">This PC</h4>
+    </div>
+
+    @if (editingKey()) {
+      <div class="key-form">
+        <label class="app-modal-field">
+          <span class="body-small">Paste the station’s device key</span>
+          <input
+            class="app-modal-input mono"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="rcd_…"
+            [(ngModel)]="pastedKey"
+            (keydown.enter)="saveKey()"
+          />
+        </label>
+        @if (keyError(); as message) {
+          <div class="notice error body-small">{{ message }}</div>
+        }
+        <div class="row-actions">
+          <app-button
+            variant="primary"
+            [disabled]="!pastedKey.trim() || testingKey()"
+            (buttonClick)="saveKey()"
+          >
+            {{ testingKey() ? "Checking…" : "Save and Test" }}
+          </app-button>
+          <app-button
+            variant="outline"
+            [disabled]="testingKey()"
+            (buttonClick)="cancelEditKey()"
+          >
+            Cancel
+          </app-button>
+        </div>
+      </div>
+    } @else {
+      @if (thisPc().kind === "none") {
+        <p class="body-small">
+          Not set up. On a hall PC, paste the key shown when its station was
+          registered.
+        </p>
+      } @else if (thisPc().kind === "checking") {
+        <p class="body-small">Checking…</p>
+      }
+      @if (thisPcDevice(); as device) {
+        <p class="body-small">
+          Registered as <strong>{{ device.name }}</strong> for
+          <strong>{{ device.hostel.name }}</strong> (key …{{
+            device.key_hint
+          }}).
+          @if (device.tonight) {
+            Tonight’s roll call is
+            {{ device.tonight.is_open ? "open" : "closed" }}.
+          }
+        </p>
+      }
+      @if (thisPcError(); as message) {
+        <div class="notice warn body-small">
+          {{ message }} Paste a current key, or rotate this station’s key.
+        </div>
+      }
+      <div class="row-actions">
+        <app-button variant="outline" (buttonClick)="startEditKey()">
+          {{ thisPc().kind === "none" ? "Set Up This PC" : "Change Key" }}
+        </app-button>
+        @if (thisPc().kind !== "none") {
+          <app-button variant="outline" (buttonClick)="forgetKey()">
+            Remove From This PC
+          </app-button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="filters-row">
+    <p-select
+      [options]="hostelFilterOptions()"
+      [(ngModel)]="filterHostel"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="All halls"
+      (onChange)="onFilterChange()"
+    />
+  </div>
+
+  <p-table
+    [value]="devices()"
+    [loading]="loading()"
+    [tableStyle]="{ 'min-width': '50rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Station</th>
+        <th>Hall</th>
+        <th>Key</th>
+        <th>Status</th>
+        <th>Last seen</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>
+          <span class="cell-primary">{{ row.name }}</span>
+          @if (isThisPc(row)) {
+            <span class="this-tag">This PC</span>
+          }
+        </td>
+        <td>{{ row.hostel.name }}</td>
+        <td class="mono">…{{ row.key_hint }}</td>
+        <td>
+          <app-status-indicator
+            [tone]="row.is_active ? 'approved' : 'neutral'"
+            [text]="row.is_active ? 'Active' : 'Inactive'"
+          />
+        </td>
+        <td>{{ formatDateTime(row.last_seen_at) }}</td>
+        <td>
+          <div class="row-actions">
+            <button
+              type="button"
+              class="icon-btn"
+              title="Edit"
+              [attr.aria-label]="'Edit ' + row.name"
+              (click)="openEdit(row)"
+            >
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              title="Rotate key"
+              [attr.aria-label]="'Rotate key for ' + row.name"
+              (click)="askRotate(row)"
+            >
+              <i class="bi bi-arrow-repeat"></i>
+            </button>
+            <button
+              type="button"
+              class="icon-btn danger"
+              title="Delete"
+              [attr.aria-label]="'Delete ' + row.name"
+              (click)="askDelete(row)"
+            >
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="6" class="empty-cell">
+          {{ loading() ? "Loading…" : "No stations registered yet." }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<!-- Register / edit -->
+<p-dialog
+  [visible]="formVisible()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!saving()"
+  styleClass="app-modal-shell rc-dialog"
+  (onHide)="closeForm()"
+>
+  <ng-template pTemplate="header">
+    <h2 class="title-small app-modal-title">
+      {{ editing() ? "Edit station" : "Register station" }}
+    </h2>
+  </ng-template>
+  <div class="app-modal-content">
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">Name</span>
+      <input
+        class="app-modal-input"
+        type="text"
+        maxlength="100"
+        placeholder="e.g. Porter desk"
+        [(ngModel)]="formName"
+      />
+    </label>
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Hall</span>
+      <p-select
+        [options]="hostels()"
+        [(ngModel)]="formHostel"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Select hall"
+        styleClass="app-modal-select"
+        appendTo="body"
+      />
+    </div>
+    @if (editing()) {
+      <label class="check body-small">
+        <input type="checkbox" [(ngModel)]="formActive" />
+        Active (an inactive station’s scans are refused)
+      </label>
+    }
+  </div>
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="saving()"
+        [fullWidth]="true"
+        (buttonClick)="closeForm()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="primary"
+        [disabled]="saving() || !formValid"
+        [fullWidth]="true"
+        (buttonClick)="saveForm()"
+      >
+        {{ saving() ? "Saving…" : editing() ? "Save Changes" : "Register" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<!-- Device key, shown once -->
+<p-dialog
+  [visible]="revealed() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="false"
+  styleClass="app-modal-shell rc-dialog"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">
+        Device key for {{ revealed()?.name }}
+      </h2>
+      <p class="body-small app-modal-subtitle">
+        Shown once only. The server keeps a hash, so it can’t be fetched again.
+        If it’s lost, rotate it.
+      </p>
+    </div>
+  </ng-template>
+  <div class="app-modal-content">
+    <code class="key-box">{{ revealed()?.device_key }}</code>
+    @if (revealedIsStored()) {
+      <p class="body-small saved">
+        <i class="bi bi-check-circle"></i> Saved on this PC.
+      </p>
+    } @else {
+      <p class="body-small">
+        Copy it to the hall PC’s <em>Set Up This PC</em> screen, or use it here
+        if this is the hall PC.
+      </p>
+    }
+  </div>
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [fullWidth]="true"
+        (buttonClick)="copyKey()"
+      >
+        {{ copied() ? "Copied" : "Copy Key" }}
+      </app-button>
+      @if (!revealedIsStored()) {
+        <app-button
+          variant="outline"
+          [fullWidth]="true"
+          (buttonClick)="useRevealedOnThisPc()"
+        >
+          Use on This PC
+        </app-button>
+      }
+      <app-button
+        variant="primary"
+        [fullWidth]="true"
+        (buttonClick)="closeReveal()"
+      >
+        Done
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<!-- Rotate / delete -->
+<p-dialog
+  [visible]="confirm() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!confirmSaving()"
+  styleClass="app-modal-shell rc-dialog"
+  (onHide)="cancelConfirm()"
+>
+  <ng-template pTemplate="header">
+    <h2 class="title-small app-modal-title">
+      {{ confirm()?.kind === "rotate" ? "Rotate key?" : "Delete station?" }}
+    </h2>
+  </ng-template>
+  @if (confirm(); as c) {
+    <p class="body-small confirm-copy">
+      @if (c.kind === "rotate") {
+        <strong>{{ c.device.name }}</strong> gets a new key and the old one
+        stops working at once. The hall PC must be given the new key.
+      } @else {
+        <strong>{{ c.device.name }}</strong> will no longer be able to scan.
+      }
+    </p>
+  }
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="confirmSaving()"
+        [fullWidth]="true"
+        (buttonClick)="cancelConfirm()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        [variant]="confirm()?.kind === 'delete' ? 'danger' : 'primary'"
+        [disabled]="confirmSaving()"
+        [fullWidth]="true"
+        (buttonClick)="runConfirm()"
+      >
+        {{
+          confirmSaving()
+            ? "Working…"
+            : confirm()?.kind === "rotate"
+              ? "Rotate Key"
+              : "Delete"
+        }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>

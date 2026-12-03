@@ -1,0 +1,463 @@
+<section class="rc-page">
+  <a class="back-link body-small" routerLink="/pages/roll-call/sessions">
+    <i class="bi bi-arrow-left"></i> All roll calls
+  </a>
+
+  @if (loadError(); as message) {
+    <div class="notice error body-small">
+      <i class="bi bi-exclamation-octagon"></i> {{ message }}
+    </div>
+  }
+
+  @if (rollCall(); as rc) {
+    <div class="list-head">
+      <div>
+        <h3 class="title-small">
+          {{ rc.hostel.name }}
+          <app-status-indicator
+            [tone]="rc.is_open ? 'pending' : 'neutral'"
+            [text]="rc.is_open ? 'Open' : 'Closed'"
+          />
+        </h3>
+        <p class="body-small subtitle">
+          Night of {{ formatNight(rc.date) }} · opened
+          {{ formatTime(rc.opened_at) }}
+          @if (rc.closed_at) {
+            · closed {{ formatTime(rc.closed_at) }}
+          }
+        </p>
+      </div>
+      <div class="head-actions">
+        <app-button
+          *appHasPermission="managePermission"
+          variant="outline"
+          iconClass="bi bi-pencil-square"
+          (buttonClick)="openMark()"
+        >
+          Mark Manually
+        </app-button>
+        @if (rc.is_open) {
+          <app-button
+            *appHasPermission="takePermissions"
+            variant="danger"
+            iconClass="bi bi-lock"
+            (buttonClick)="askClose()"
+          >
+            Close Roll Call
+          </app-button>
+        } @else {
+          <app-button
+            *appHasPermission="managePermission"
+            variant="outline"
+            iconClass="bi bi-unlock"
+            (buttonClick)="askReopen()"
+          >
+            Reopen
+          </app-button>
+        }
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="count">
+        <span class="body-xs">Expected</span
+        ><strong>{{ rc.expected_count }}</strong>
+      </div>
+      <div class="count present">
+        <span class="body-xs">Present</span
+        ><strong>{{ counts().present }}</strong>
+      </div>
+      <div class="count absent">
+        <span class="body-xs">Absent</span
+        ><strong>{{ counts().absent }}</strong>
+      </div>
+      <div class="count excused">
+        <span class="body-xs">Excused</span
+        ><strong>{{ counts().excused }}</strong>
+      </div>
+      <div class="count pending">
+        <span class="body-xs">Pending</span
+        ><strong>{{ counts().pending }}</strong>
+      </div>
+    </div>
+
+    <div class="layout" [class.with-scan]="scanAvailable()">
+      @if (scanAvailable()) {
+        <aside class="scan-panel" aria-live="polite">
+          <h4 class="label-small">Fingerprint scan</h4>
+
+          @if (stationMessage(); as message) {
+            <div class="notice warn body-small">
+              <i class="bi bi-pc-display"></i>
+              <span>{{ message }}</span>
+            </div>
+            <a
+              *appHasPermission="managePermission"
+              class="body-small"
+              routerLink="/pages/roll-call/stations"
+              >Set up this station</a
+            >
+          } @else if (station().kind === "checking") {
+            <p class="body-small muted">Checking this station…</p>
+          } @else {
+            <div class="reader" [attr.data-state]="reader.state()">
+              <i class="bi bi-fingerprint"></i>
+              <span class="body-small">
+                @switch (reader.state()) {
+                  @case ("listening") {
+                    {{
+                      scanning() ? "Checking…" : "Place a finger on the reader"
+                    }}
+                  }
+                  @case ("loading") {
+                    Connecting to the reader…
+                  }
+                  @default {
+                    Reader not ready
+                  }
+                }
+              </span>
+              @if (stationDevice(); as device) {
+                <span class="body-xs muted">Station: {{ device.name }}</span>
+              }
+            </div>
+            @if (reader.message()) {
+              <p class="body-xs hint">{{ reader.message() }}</p>
+            }
+            @if (
+              reader.state() === "unavailable" ||
+              reader.state() === "no-device" ||
+              reader.state() === "error"
+            ) {
+              <button
+                type="button"
+                class="link-btn body-small"
+                (click)="retryReader()"
+              >
+                Try again
+              </button>
+            }
+          }
+
+          @if (feedback(); as fb) {
+            <div
+              class="feedback"
+              [class.flash]="flashing()"
+              [class.ok]="fb.kind === 'success' && !fb.alreadyMarked"
+              [class.repeat]="fb.kind === 'success' && fb.alreadyMarked"
+              [class.bad]="fb.kind === 'error'"
+            >
+              @if (fb.kind === "success") {
+                <i
+                  class="bi"
+                  [class.bi-check-circle-fill]="!fb.alreadyMarked"
+                  [class.bi-info-circle-fill]="fb.alreadyMarked"
+                ></i>
+                <div>
+                  <div class="fb-name">{{ studentName(fb.entry.student) }}</div>
+                  <div class="body-small">
+                    {{ fb.entry.student.matriculation_number }} · Room
+                    {{ fb.entry.room_number || "—" }}, bed
+                    {{ fb.entry.bed_number || "—" }}
+                  </div>
+                  <div class="body-small fb-status">
+                    {{
+                      fb.alreadyMarked
+                        ? "Already marked at " + formatTime(fb.entry.marked_at)
+                        : "Marked present"
+                    }}
+                  </div>
+                </div>
+              } @else {
+                <i class="bi bi-x-circle-fill"></i>
+                <div class="body-small">{{ fb.message }}</div>
+              }
+            </div>
+          }
+        </aside>
+      }
+
+      <div class="list">
+        <div class="list-tools">
+          <div class="tabs" role="tablist">
+            @for (t of tabs; track t.value) {
+              <button
+                type="button"
+                role="tab"
+                class="tab body-small"
+                [class.active]="tab() === t.value"
+                [attr.aria-selected]="tab() === t.value"
+                (click)="setTab(t.value)"
+              >
+                {{ t.label }} <span class="badge">{{ counts()[t.value] }}</span>
+              </button>
+            }
+          </div>
+          <app-search-input
+            placeholder="Search name, matric no. or room"
+            [model]="searchTerm()"
+            (modelChange)="searchTerm.set($event)"
+          />
+        </div>
+
+        <p-table
+          [value]="visibleRows()"
+          [loading]="loading()"
+          [tableStyle]="{ 'min-width': '52rem' }"
+        >
+          <ng-template pTemplate="header">
+            <tr>
+              <th>Student</th>
+              <th>Room / Bed</th>
+              <th>Status</th>
+              <th>Marked</th>
+              <th>Note</th>
+              @if (canManage) {
+                <th></th>
+              }
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-row>
+            <tr>
+              <td>
+                <div class="cell-primary">{{ studentName(row.student) }}</div>
+                <div class="cell-secondary">
+                  {{ row.student.matriculation_number }}
+                  <a
+                    *appHasPermission="reportsPermission"
+                    class="history-link"
+                    routerLink="/pages/roll-call/reports"
+                    [queryParams]="{ view: 'history', student: row.student_id }"
+                    >History</a
+                  >
+                </div>
+              </td>
+              <td>
+                {{ row.room_number || "—" }} / {{ row.bed_number || "—" }}
+              </td>
+              <td>
+                <app-status-indicator
+                  [tone]="statusTone(row.status)"
+                  [text]="statusLabel(row.status)"
+                />
+              </td>
+              <td>
+                @if (row.marked_at) {
+                  <div>
+                    {{ formatTime(row.marked_at) }} ·
+                    {{ methodLabel(row.method) }}
+                  </div>
+                  <div class="cell-secondary">
+                    {{ row.device_name || row.marked_by_name || "" }}
+                  </div>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="note">
+                {{ row.note || "—" }}
+                @if (row.exeat_id) {
+                  <a
+                    *appHasPermission="exeatPermissions"
+                    class="history-link"
+                    routerLink="/pages/exeats"
+                    [queryParams]="{ id: row.exeat_id }"
+                    >View exeat</a
+                  >
+                }
+              </td>
+              @if (canManage) {
+                <td>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Mark manually"
+                    [attr.aria-label]="
+                      'Mark ' + studentName(row.student) + ' manually'
+                    "
+                    (click)="openMark(row)"
+                  >
+                    <i class="bi bi-pencil-square"></i>
+                  </button>
+                </td>
+              }
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr>
+              <td [attr.colspan]="canManage ? 6 : 5" class="empty-cell">
+                {{ loading() ? "Loading…" : "No students in this list." }}
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </div>
+  } @else if (loading()) {
+    <p class="body-small muted">Loading roll call…</p>
+  }
+</section>
+
+<p-dialog
+  [visible]="markVisible()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!marking()"
+  styleClass="app-modal-shell rc-dialog"
+  (onHide)="closeMark()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">Mark manually</h2>
+      <p class="body-small app-modal-subtitle">
+        For a finger that won’t read, or to correct a mark. Works after closing
+        too; the counts update.
+      </p>
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Student</span>
+      <p-select
+        [options]="markOptions()"
+        [(ngModel)]="markStudentId"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Search for a student"
+        [filter]="true"
+        filterBy="label"
+        styleClass="app-modal-select"
+        appendTo="body"
+      />
+    </div>
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Status</span>
+      <div class="toggle" role="radiogroup">
+        <button
+          type="button"
+          role="radio"
+          [class.active]="markStatus === 'present'"
+          [attr.aria-checked]="markStatus === 'present'"
+          (click)="markStatus = 'present'"
+        >
+          Present
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [class.active]="markStatus === 'absent'"
+          [attr.aria-checked]="markStatus === 'absent'"
+          (click)="markStatus = 'absent'"
+        >
+          Absent
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [class.active]="markStatus === 'excused'"
+          [attr.aria-checked]="markStatus === 'excused'"
+          (click)="markStatus = 'excused'"
+        >
+          Excused
+        </button>
+      </div>
+    </div>
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">Note (required)</span>
+      <textarea
+        class="app-modal-input"
+        rows="3"
+        maxlength="500"
+        placeholder="e.g. Finger would not read; seen in room by warden"
+        [(ngModel)]="markNote"
+      ></textarea>
+    </label>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="marking()"
+        [fullWidth]="true"
+        (buttonClick)="closeMark()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="primary"
+        [disabled]="marking() || !markValid"
+        [fullWidth]="true"
+        (buttonClick)="submitMark()"
+      >
+        {{ marking() ? "Saving…" : "Save Mark" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [visible]="confirmAction() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!actionSaving()"
+  styleClass="app-modal-shell rc-dialog"
+  (onHide)="cancelAction()"
+>
+  <ng-template pTemplate="header">
+    <h2 class="title-small app-modal-title">
+      {{
+        confirmAction() === "close" ? "Close roll call?" : "Reopen roll call?"
+      }}
+    </h2>
+  </ng-template>
+
+  <p class="body-small confirm-copy">
+    @if (confirmAction() === "close") {
+      @if (closePendingCount() > 0) {
+        <strong>{{ closePendingCount() }}</strong>
+        {{ closePendingCount() === 1 ? "student" : "students" }} still pending
+        will be marked absent.
+      } @else {
+        Everyone is accounted for.
+      }
+      @if (counts().excused > 0) {
+        {{ counts().excused }} on an approved exeat will be recorded as excused.
+      }
+      The counts will then be frozen.
+    } @else {
+      Students marked absent automatically at close go back to pending, and
+      students on exeat go back to excused. Scans and manual marks stay.
+    }
+  </p>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="actionSaving()"
+        [fullWidth]="true"
+        (buttonClick)="cancelAction()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        [variant]="confirmAction() === 'close' ? 'danger' : 'primary'"
+        [disabled]="actionSaving()"
+        [fullWidth]="true"
+        (buttonClick)="confirmPendingAction()"
+      >
+        {{
+          actionSaving()
+            ? "Saving…"
+            : confirmAction() === "close"
+              ? "Close Roll Call"
+              : "Reopen"
+        }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>

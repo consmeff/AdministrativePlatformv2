@@ -1,0 +1,12 @@
+@use "../../../shared/list-page";
+@use "../hostel-shared";
+
+:host ::ng-deep .wide {
+  display: flex;
+  width: 100%;
+
+  input,
+  ul {
+    width: 100%;
+  }
+}

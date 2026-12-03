@@ -1,0 +1,78 @@
+@use "../../shared/list-page";
+@use "../hostels/hostel-shared";
+
+.tabs button {
+  .count {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #eef2f8;
+    color: #445e86;
+    font-size: 11px;
+  }
+
+  &.alert .count {
+    background: #fde8e8;
+    color: var(--app-danger);
+  }
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.wrap {
+  max-width: 220px;
+  white-space: normal;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 0;
+  color: #445e86;
+
+  dt {
+    color: #8fa0c0;
+  }
+  dd {
+    margin: 0;
+  }
+}
+
+.night {
+  display: inline-block;
+  margin: 0 6px 4px 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fbe8f6;
+  color: #c026d3;
+}
+
+.muted {
+  color: #8fa0c0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+:host ::ng-deep {
+  .exeat-dialog {
+    width: min(540px, calc(100vw - 2rem));
+  }
+  .wide {
+    display: flex;
+    width: 100%;
+
+    input {
+      width: 100%;
+    }
+  }
+  .app-modal-select {
+    width: 100%;
+  }
+}

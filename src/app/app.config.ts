@@ -17,6 +17,7 @@ import {
   errorInterceptor,
 } from './core/http.interceptor';
 import { MessageService } from 'primeng/api';
+import { deviceKeyInterceptor } from './pages/roll-call/station/device-key.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([
         contentTypeInterceptor,
         jwtInterceptor,
+        deviceKeyInterceptor,
         errorInterceptor,
       ]),
     ),

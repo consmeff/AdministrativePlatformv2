@@ -1,4 +1,8 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import {
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpInterceptorFn,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { catchError, throwError } from 'rxjs';
@@ -28,6 +32,13 @@ export const contentTypeInterceptor: HttpInterceptorFn = (req, next) => {
   return next(clonedRequest);
 };
 
+/**
+ * Set on a request whose failures the caller shows itself (for example a
+ * fingerprint scan, where the message appears on the scan panel), so the
+ * global toast doesn't repeat it.
+ */
+export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
+
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const messageService = inject(MessageService);
   const busyService = inject(BusyIndicatorService);
@@ -35,6 +46,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((error: unknown) => {
       busyService.hide();
+
+      if (req.context.get(SKIP_ERROR_TOAST)) {
+        return throwError(() => error);
+      }
 
       if (!(error instanceof HttpErrorResponse)) {
         messageService.add({

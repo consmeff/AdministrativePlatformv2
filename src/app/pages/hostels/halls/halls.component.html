@@ -1,0 +1,235 @@
+<section class="rc-page">
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Hostels</h3>
+      <p class="body-small subtitle">
+        Halls hold rooms, rooms hold beds, and every allocation points at one
+        bed.
+      </p>
+    </div>
+    <div class="head-actions">
+      <app-button
+        variant="outline"
+        iconClass="bi bi-person-lines-fill"
+        routerLink="/pages/hostels/allocations"
+      >
+        Allocations
+      </app-button>
+      @if (canManage) {
+        <app-button
+          variant="outline"
+          iconClass="bi bi-upload"
+          routerLink="/pages/hostels/uploads"
+        >
+          Upload Bed Spaces
+        </app-button>
+        <app-button
+          variant="primary"
+          iconClass="bi bi-plus-lg"
+          (buttonClick)="openCreate()"
+        >
+          Add Hall
+        </app-button>
+      }
+    </div>
+  </div>
+
+  <div class="metrics">
+    <app-metric-card title="Halls" [value]="halls().length" />
+    <app-metric-card title="Rooms" [value]="totals().rooms" />
+    <app-metric-card
+      title="Beds occupied"
+      [value]="totals().occupied + ' / ' + totals().beds"
+    />
+    <app-metric-card title="Beds free" [value]="totals().available" />
+  </div>
+
+  <app-search-input
+    class="search"
+    placeholder="Search halls"
+    [model]="searchTerm()"
+    (modelChange)="searchTerm.set($event)"
+  />
+
+  <p-table
+    [value]="visibleHalls()"
+    [loading]="loading()"
+    [tableStyle]="{ 'min-width': '48rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Hall</th>
+        <th class="num">Rooms</th>
+        <th class="num">Beds</th>
+        <th class="num">Occupied</th>
+        <th class="num">Free</th>
+        <th>Occupancy</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>
+          <a
+            class="cell-primary"
+            [routerLink]="['/pages/hostels/halls', row.id]"
+          >
+            {{ row.name }}
+          </a>
+          <span class="gender-badge" [attr.data-gender]="row.gender ?? 'Mixed'">
+            {{ genderLabel(row.gender) }}
+          </span>
+        </td>
+        <td class="num">{{ row.number_of_rooms }}</td>
+        <td class="num">{{ row.total_beds }}</td>
+        <td class="num">{{ row.occupied_beds }}</td>
+        <td class="num">{{ row.available_beds }}</td>
+        <td>
+          <div class="rate">
+            <div class="bar">
+              <span [style.width.%]="occupancy(row) * 100"></span>
+            </div>
+            <span class="body-xs">{{ occupancy(row) | percent }}</span>
+          </div>
+        </td>
+        <td>
+          @if (canManage) {
+            <div class="row-actions">
+              <button
+                type="button"
+                class="icon-btn"
+                title="Edit"
+                [attr.aria-label]="'Edit ' + row.name"
+                (click)="openRename(row)"
+              >
+                <i class="bi bi-pencil"></i>
+              </button>
+              <button
+                type="button"
+                class="icon-btn danger"
+                title="Delete"
+                [attr.aria-label]="'Delete ' + row.name"
+                (click)="askDelete(row)"
+              >
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="7" class="empty-cell">
+          {{ loading() ? "Loading…" : "No halls yet." }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<p-dialog
+  [visible]="formVisible()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!saving()"
+  styleClass="app-modal-shell hostel-dialog"
+  (onHide)="closeForm()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">
+        {{ editing() ? "Edit hall" : "Add hall" }}
+      </h2>
+      <p class="body-small app-modal-subtitle">
+        Room and bed counts update by themselves as you add rooms.
+      </p>
+    </div>
+  </ng-template>
+  <div class="app-modal-content">
+    <label class="app-modal-field">
+      <span class="label-small app-modal-label">Name</span>
+      <input
+        class="app-modal-input"
+        type="text"
+        maxlength="100"
+        placeholder="e.g. Queen Amina Hall"
+        [(ngModel)]="formName"
+        (keydown.enter)="saveForm()"
+      />
+    </label>
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Gender</span>
+      <p-select
+        [options]="genderOptions"
+        [(ngModel)]="formGender"
+        optionLabel="label"
+        optionValue="value"
+        styleClass="app-modal-select"
+        appendTo="body"
+      />
+      <small class="body-xs hint">
+        Allocation refuses students of the other gender in a gendered hall.
+      </small>
+    </div>
+  </div>
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="saving()"
+        [fullWidth]="true"
+        (buttonClick)="closeForm()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="primary"
+        [disabled]="saving() || !formName.trim()"
+        [fullWidth]="true"
+        (buttonClick)="saveForm()"
+      >
+        {{ saving() ? "Saving…" : editing() ? "Save" : "Add Hall" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [visible]="deleteTarget() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!deleting()"
+  styleClass="app-modal-shell hostel-dialog"
+  (onHide)="cancelDelete()"
+>
+  <ng-template pTemplate="header">
+    <h2 class="title-small app-modal-title">Delete hall?</h2>
+  </ng-template>
+  <p class="body-small confirm-copy">
+    <strong>{{ deleteTarget()?.name }}</strong> will be deleted. This is refused
+    while any student is allocated there.
+  </p>
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="deleting()"
+        [fullWidth]="true"
+        (buttonClick)="cancelDelete()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="danger"
+        [disabled]="deleting()"
+        [fullWidth]="true"
+        (buttonClick)="confirmDelete()"
+      >
+        {{ deleting() ? "Deleting…" : "Delete" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>

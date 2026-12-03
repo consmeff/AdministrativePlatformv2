@@ -1,0 +1,217 @@
+<section class="rc-page">
+  <a class="back-link body-small" routerLink="/pages/hostels/halls">
+    <i class="bi bi-arrow-left"></i> Halls
+  </a>
+
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Upload from Excel</h3>
+      <p class="body-small subtitle">
+        Each file is checked first and nothing is saved until you press Save.
+        Uploading the same sheet twice changes nothing.
+      </p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button
+      type="button"
+      role="tab"
+      class="body-small"
+      [class.active]="kind() === 'beds'"
+      [attr.aria-selected]="kind() === 'beds'"
+      (click)="setKind('beds')"
+    >
+      Bed spaces
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="body-small"
+      [class.active]="kind() === 'allocations'"
+      [attr.aria-selected]="kind() === 'allocations'"
+      (click)="setKind('allocations')"
+    >
+      Allocations
+    </button>
+  </div>
+
+  <div class="panel">
+    @if (kind() === "beds") {
+      <p class="body-small">
+        Columns: <code>hostel</code>, <code>room</code>, then
+        <code>bed</code> (one named bed) or <code>beds</code> (at least this
+        many), plus optional <code>available</code> (yes/no) and
+        <code>gender</code>. Halls and rooms that don’t exist are created. An
+        upload never removes beds.
+      </p>
+    } @else {
+      <p class="body-small">
+        Columns: <code>matric_number</code>, <code>hostel</code>,
+        <code>room</code> and optional <code>bed</code> (blank = first free bed
+        in the room). Halls and rooms must already exist, so upload bed spaces
+        first.
+      </p>
+      <label class="check body-small">
+        <input
+          type="checkbox"
+          [(ngModel)]="replaceExisting"
+          [disabled]="busy() !== null"
+          (change)="onReplaceChange()"
+        />
+        Move students who already have a bed (their old allocation is kept as
+        history)
+      </label>
+    }
+
+    <div class="row-actions">
+      <app-button
+        variant="outline"
+        iconClass="bi bi-download"
+        [disabled]="busy() !== null"
+        (buttonClick)="downloadTemplate()"
+      >
+        {{ busy() === "template" ? "Downloading…" : "Download Template" }}
+      </app-button>
+      <label class="file-btn" [class.disabled]="busy() !== null">
+        <i class="bi bi-file-earmark-spreadsheet"></i>
+        {{ file() ? "Choose Another File" : "Choose File" }}
+        <input
+          type="file"
+          accept=".xlsx,.csv"
+          [disabled]="busy() !== null"
+          (change)="onFile($event)"
+        />
+      </label>
+      @if (file(); as f) {
+        <span class="body-small file-name">{{ f.name }}</span>
+      }
+    </div>
+
+    @if (busy() === "check") {
+      <p class="body-small muted">Checking the file…</p>
+    }
+    @if (error(); as message) {
+      <div class="notice error body-small">
+        <i class="bi bi-x-circle"></i> {{ message }}
+      </div>
+    }
+  </div>
+
+  @if (result(); as r) {
+    <div class="panel">
+      <div class="notice body-small" [class.warn]="r.dry_run">
+        <i
+          class="bi"
+          [class.bi-eye]="r.dry_run"
+          [class.bi-check-circle]="!r.dry_run"
+        ></i>
+        {{ r.message }}
+      </div>
+      <div class="chips body-small">
+        <span>{{ r.total_rows }} rows</span>
+        <span class="ok">{{ r.created }} new</span>
+        <span>{{ r.updated }} updated</span>
+        <span class="bad">{{ r.failed_count }} failed</span>
+      </div>
+
+      @if (r.failed.length) {
+        <h4 class="label-small">Rows that failed</h4>
+        <p-table [value]="r.failed" [tableStyle]="{ 'min-width': '24rem' }">
+          <ng-template pTemplate="header">
+            <tr>
+              <th>Row</th>
+              <th>Error</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-row>
+            <tr>
+              <td>{{ row.row }}</td>
+              <td>{{ row.error }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      }
+
+      @if (bedResult(); as b) {
+        @if (b.rooms.length) {
+          <h4 class="label-small">Rooms</h4>
+          <p-table [value]="b.rooms" [tableStyle]="{ 'min-width': '30rem' }">
+            <ng-template pTemplate="header">
+              <tr>
+                <th>Hall</th>
+                <th>Room</th>
+                <th class="num">Beds added</th>
+                <th class="num">Total beds</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-row>
+              <tr>
+                <td>{{ row.hostel }}</td>
+                <td>{{ row.room }}</td>
+                <td class="num">{{ row.beds_added }}</td>
+                <td class="num">{{ row.total_beds }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      }
+
+      @if (allocationResult(); as a) {
+        @if (a.allocations.length) {
+          <h4 class="label-small">Students</h4>
+          <p-table
+            [value]="a.allocations"
+            [tableStyle]="{ 'min-width': '40rem' }"
+          >
+            <ng-template pTemplate="header">
+              <tr>
+                <th>Student</th>
+                <th>Hall</th>
+                <th>Room</th>
+                <th>Bed</th>
+                <th>Action</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-row>
+              <tr>
+                <td>
+                  <div class="cell-primary">{{ row.name }}</div>
+                  <div class="cell-secondary">{{ row.matric_number }}</div>
+                </td>
+                <td>{{ row.hostel }}</td>
+                <td>{{ row.room }}</td>
+                <td>{{ row.bed }}</td>
+                <td>
+                  <span class="action" [attr.data-action]="row.action">{{
+                    row.action
+                  }}</span>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      }
+
+      <div class="row-actions">
+        @if (r.dry_run) {
+          <app-button
+            variant="primary"
+            iconClass="bi bi-save"
+            [disabled]="busy() !== null || r.created + r.updated === 0"
+            (buttonClick)="save()"
+          >
+            {{ busy() === "save" ? "Saving…" : "Save" }}
+          </app-button>
+        }
+        <app-button
+          variant="outline"
+          [disabled]="busy() !== null"
+          (buttonClick)="clear()"
+        >
+          {{ r.dry_run ? "Cancel" : "Upload Another" }}
+        </app-button>
+      </div>
+    </div>
+  }
+</section>

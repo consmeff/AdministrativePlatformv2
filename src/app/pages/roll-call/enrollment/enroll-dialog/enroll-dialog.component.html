@@ -1,0 +1,184 @@
+<p-dialog
+  [visible]="visible"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="step() !== 'submitting'"
+  styleClass="app-modal-shell enroll-shell"
+  (onHide)="onClose()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">
+        {{ studentName(row?.student) }}
+      </h2>
+      <p class="body-small app-modal-subtitle">
+        {{ row?.student?.matriculation_number }} · Room
+        {{ row?.room_number || "—" }}, bed {{ row?.bed_number || "—" }}
+      </p>
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    <div class="app-modal-divider"></div>
+
+    <section>
+      <h3 class="label-small">Enrolled fingers</h3>
+      @if (loadingList()) {
+        <p class="body-small muted">Loading…</p>
+      } @else if (fingerprints().length === 0) {
+        <p class="body-small muted">None yet.</p>
+      } @else {
+        <ul class="prints">
+          @for (print of fingerprints(); track print.id) {
+            <li>
+              <i class="bi bi-fingerprint"></i>
+              <span class="body-small">
+                <strong>{{ print.finger_display }}</strong>
+                <span class="muted">
+                  · {{ formatDateTime(print.created_at) }}
+                  @if (print.quality !== null) {
+                    · quality {{ print.quality }}
+                  }
+                </span>
+              </span>
+              @if (canEnroll) {
+                @if (confirmDeleteId() === print.id) {
+                  <button
+                    type="button"
+                    class="link-btn danger body-small"
+                    [disabled]="deletingId() !== null"
+                    (click)="deleteFingerprint(print)"
+                  >
+                    {{ deletingId() === print.id ? "Removing…" : "Remove" }}
+                  </button>
+                  <button
+                    type="button"
+                    class="link-btn body-small"
+                    (click)="cancelDelete()"
+                  >
+                    Keep
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="link-btn body-small"
+                    [attr.aria-label]="'Remove ' + print.finger_display"
+                    (click)="askDelete(print.id)"
+                  >
+                    Remove
+                  </button>
+                }
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (canEnroll) {
+      <section class="capture">
+        <h3 class="label-small">
+          Enroll a finger
+          @if (remainingTarget() > 0) {
+            <span class="muted"
+              >({{ remainingTarget() }} more recommended)</span
+            >
+          }
+        </h3>
+
+        <div class="app-modal-field">
+          <span class="label-small app-modal-label">Finger</span>
+          <p-select
+            [options]="fingerOptions()"
+            [(ngModel)]="finger"
+            optionLabel="label"
+            optionValue="value"
+            styleClass="app-modal-select"
+            appendTo="body"
+            [disabled]="step() !== 'choose'"
+          />
+        </div>
+
+        <label class="consent body-small">
+          <input
+            type="checkbox"
+            [(ngModel)]="consent"
+            [disabled]="step() !== 'choose'"
+          />
+          The student has given written consent for their fingerprints to be
+          stored.
+        </label>
+
+        @if (step() !== "choose") {
+          <div class="progress" aria-live="polite">
+            <div class="dots">
+              @for (i of captureSlots; track i) {
+                <span class="dot" [class.done]="i < samples().length"></span>
+              }
+            </div>
+            <p class="body-small">
+              @if (step() === "submitting") {
+                Saving…
+              } @else if (reader.state() === "listening") {
+                @if (samples().length === 0) {
+                  Place the finger on the reader.
+                } @else {
+                  Got {{ samples().length }} of {{ captures }}. Lift, then place
+                  the same finger again.
+                }
+              } @else if (reader.state() === "loading") {
+                Connecting to the reader…
+              } @else {
+                {{ reader.message() || "Reader not ready." }}
+              }
+            </p>
+            @if (reader.state() === "listening" && reader.message()) {
+              <p class="body-xs hint">{{ reader.message() }}</p>
+            }
+          </div>
+        }
+
+        @if (error(); as message) {
+          <div class="notice error body-small">
+            <i class="bi bi-x-circle"></i> {{ message }}
+          </div>
+        }
+      </section>
+    }
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      @if (step() === "capturing") {
+        <app-button
+          variant="outline"
+          [fullWidth]="true"
+          (buttonClick)="cancelCapture()"
+        >
+          Stop Capture
+        </app-button>
+      } @else {
+        <app-button
+          variant="outline"
+          [disabled]="step() === 'submitting'"
+          [fullWidth]="true"
+          (buttonClick)="onClose()"
+        >
+          Done
+        </app-button>
+        @if (canEnroll) {
+          <app-button
+            variant="primary"
+            iconClass="bi bi-fingerprint"
+            [disabled]="!consent || step() !== 'choose'"
+            [fullWidth]="true"
+            (buttonClick)="startCapture()"
+          >
+            Start Capture
+          </app-button>
+        }
+      }
+    </div>
+  </ng-template>
+</p-dialog>

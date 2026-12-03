@@ -27,6 +27,21 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "websdk.client.ui.min.js",
+                "input": "node_modules/@digitalpersona/websdk/dist",
+                "output": "vendor/digitalpersona"
+              },
+              {
+                "glob": "index.umd.min.js",
+                "input": "node_modules/@digitalpersona/core/dist/es5.bundles",
+                "output": "vendor/digitalpersona/core"
+              },
+              {
+                "glob": "index.umd.min.js",
+                "input": "node_modules/@digitalpersona/devices/dist/es5.bundles",
+                "output": "vendor/digitalpersona/devices"
               }
             ],
             "styles": [

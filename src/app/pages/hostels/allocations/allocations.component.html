@@ -1,0 +1,409 @@
+<section class="rc-page">
+  <a class="back-link body-small" routerLink="/pages/hostels/halls">
+    <i class="bi bi-arrow-left"></i> Halls
+  </a>
+
+  <div class="list-head">
+    <div>
+      <h3 class="title-small">Allocations</h3>
+      <p class="body-small subtitle">
+        {{ total().toLocaleString() }}
+        {{
+          filterActive === "ended"
+            ? "past"
+            : filterActive === "active"
+              ? "current"
+              : ""
+        }}
+        allocations
+      </p>
+    </div>
+    @if (canManage) {
+      <div class="head-actions">
+        <app-button
+          variant="outline"
+          iconClass="bi bi-upload"
+          routerLink="/pages/hostels/uploads"
+          [queryParams]="{ type: 'allocations' }"
+        >
+          Upload
+        </app-button>
+        <app-button
+          variant="outline"
+          iconClass="bi bi-shuffle"
+          routerLink="/pages/hostels/random"
+        >
+          Random
+        </app-button>
+        <app-button
+          variant="outline"
+          iconClass="bi bi-people"
+          (buttonClick)="openBulk()"
+        >
+          Bulk Assign
+        </app-button>
+        <app-button
+          variant="primary"
+          iconClass="bi bi-plus-lg"
+          (buttonClick)="openAllocate()"
+        >
+          Allocate
+        </app-button>
+      </div>
+    }
+  </div>
+
+  <div class="filters-row">
+    <app-search-input
+      placeholder="Search name or matric no."
+      [model]="keyword()"
+      (modelChange)="onKeywordChange($event)"
+    />
+    <p-select
+      [options]="hallOptions()"
+      [(ngModel)]="filterHall"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="All halls"
+      [filter]="halls().length > 8"
+      (onChange)="onHallFilterChange()"
+    />
+    <p-select
+      [options]="filterRooms()"
+      [(ngModel)]="filterRoom"
+      optionLabel="room_number"
+      optionValue="id"
+      [placeholder]="
+        filterHall === null ? 'Choose a hall for rooms' : 'All rooms'
+      "
+      [showClear]="true"
+      [filter]="filterRooms().length > 8"
+      filterBy="room_number"
+      [disabled]="filterHall === null"
+      (onChange)="onFilterChange()"
+    />
+    <p-select
+      [options]="activeOptions"
+      [(ngModel)]="filterActive"
+      optionLabel="label"
+      optionValue="value"
+      (onChange)="onFilterChange()"
+    />
+  </div>
+
+  <p-table
+    [value]="allocations()"
+    [loading]="loading()"
+    [tableStyle]="{ 'min-width': '50rem' }"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Student</th>
+        <th>Hall</th>
+        <th>Room</th>
+        <th>Bed</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>
+          <div class="cell-primary">{{ studentRefLabel(row.student) }}</div>
+          <div class="cell-secondary">{{ row.student.email }}</div>
+        </td>
+        <td>{{ row.hostel.name }}</td>
+        <td>{{ row.room_number }}</td>
+        <td>{{ row.bed_number }}</td>
+        <td>
+          <app-status-indicator
+            [tone]="row.is_active ? 'admitted' : 'neutral'"
+            [text]="row.is_active ? 'Current' : 'Vacated'"
+          />
+        </td>
+        <td>
+          @if (canManage) {
+            <div class="row-actions">
+              @if (row.is_active) {
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title="Move to another bed"
+                  [attr.aria-label]="'Move ' + studentRefLabel(row.student)"
+                  (click)="openMove(row)"
+                >
+                  <i class="bi bi-arrow-left-right"></i>
+                </button>
+              }
+              <button
+                type="button"
+                class="icon-btn"
+                [class.danger]="row.is_active"
+                [title]="row.is_active ? 'Vacate bed' : 'Restore allocation'"
+                [attr.aria-label]="
+                  (row.is_active
+                    ? 'Vacate bed for '
+                    : 'Restore allocation for ') + studentRefLabel(row.student)
+                "
+                (click)="askToggle(row)"
+              >
+                <i
+                  class="bi"
+                  [class.bi-box-arrow-right]="row.is_active"
+                  [class.bi-arrow-counterclockwise]="!row.is_active"
+                ></i>
+              </button>
+            </div>
+          }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="6" class="empty-cell">
+          {{ loading() ? "Loading…" : "No allocations match these filters." }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <app-pagination
+    [visible]="total() > pageSize"
+    [first]="first()"
+    [rows]="pageSize"
+    [totalRecords]="total()"
+    [rowsPerPageOptions]="[pageSize]"
+    (pageChange)="onPageChange($event)"
+  />
+</section>
+
+<!-- Allocate one / move -->
+<p-dialog
+  [visible]="allocateVisible()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!saving()"
+  styleClass="app-modal-shell hostel-dialog"
+  (onHide)="closeAllocate()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">
+        {{ moving() ? "Move student" : "Allocate a bed" }}
+      </h2>
+      <p class="body-small app-modal-subtitle">
+        @if (moving(); as m) {
+          Now in {{ m.hostel.name }}, room {{ m.room_number }}, bed
+          {{ m.bed_number }}. Only free beds are listed.
+        } @else {
+          Only free beds that are in service are listed.
+        }
+      </p>
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Student</span>
+      @if (moving()) {
+        <input
+          class="app-modal-input"
+          type="text"
+          [value]="allocStudent?.label"
+          disabled
+        />
+      } @else {
+        <p-autocomplete
+          [(ngModel)]="allocStudent"
+          [suggestions]="studentSuggestions()"
+          optionLabel="label"
+          placeholder="Search by name or matric no."
+          [minLength]="2"
+          [delay]="350"
+          [forceSelection]="true"
+          appendTo="body"
+          styleClass="wide"
+          (completeMethod)="searchStudents($event)"
+        />
+      }
+    </div>
+    <app-bed-picker
+      [halls]="halls()"
+      [initialHall]="moving()?.hostel?.id ?? filterHall"
+      [resetKey]="pickerReset()"
+      [disabled]="saving()"
+      (bedChange)="pickedBed = $event"
+    />
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="saving()"
+        [fullWidth]="true"
+        (buttonClick)="closeAllocate()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="primary"
+        [disabled]="saving() || !allocateValid"
+        [fullWidth]="true"
+        (buttonClick)="saveAllocate()"
+      >
+        {{ saving() ? "Saving…" : moving() ? "Move" : "Allocate" }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<!-- Bulk assign -->
+<p-dialog
+  [visible]="bulkVisible()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!bulkSaving()"
+  styleClass="app-modal-shell hostel-dialog"
+  (onHide)="closeBulk()"
+>
+  <ng-template pTemplate="header">
+    <div>
+      <h2 class="title-small app-modal-title">Bulk assign</h2>
+      <p class="body-small app-modal-subtitle">
+        Each student gets a different free bed. If there aren’t enough, nobody
+        is assigned.
+      </p>
+    </div>
+  </ng-template>
+
+  <div class="app-modal-content">
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Hall</span>
+      <p-select
+        [options]="halls()"
+        [(ngModel)]="bulkHall"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Select hall"
+        styleClass="app-modal-select"
+        appendTo="body"
+        [filter]="halls().length > 8"
+        (onChange)="onBulkHallChange()"
+      />
+    </div>
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">Room (optional)</span>
+      <p-select
+        [options]="bulkRooms()"
+        [(ngModel)]="bulkRoom"
+        optionLabel="room_number"
+        optionValue="id"
+        placeholder="Any room with free beds"
+        [showClear]="true"
+        styleClass="app-modal-select"
+        appendTo="body"
+        [disabled]="bulkHall === null"
+      >
+        <ng-template let-r pTemplate="item">{{
+          roomOptionLabel(r)
+        }}</ng-template>
+      </p-select>
+    </div>
+    <div class="app-modal-field">
+      <span class="label-small app-modal-label">
+        Students ({{ bulkStudents.length }})
+      </span>
+      <p-autocomplete
+        [(ngModel)]="bulkStudents"
+        [suggestions]="studentSuggestions()"
+        optionLabel="label"
+        [multiple]="true"
+        placeholder="Search and add students"
+        [minLength]="2"
+        [delay]="350"
+        appendTo="body"
+        styleClass="wide"
+        (completeMethod)="searchStudents($event)"
+      />
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="bulkSaving()"
+        [fullWidth]="true"
+        (buttonClick)="closeBulk()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        variant="primary"
+        [disabled]="bulkSaving() || !bulkValid"
+        [fullWidth]="true"
+        (buttonClick)="saveBulk()"
+      >
+        {{ bulkSaving() ? "Assigning…" : "Assign " + bulkStudents.length }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<!-- Vacate / restore -->
+<p-dialog
+  [visible]="statusTarget() !== null"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!statusSaving()"
+  styleClass="app-modal-shell hostel-dialog"
+  (onHide)="cancelToggle()"
+>
+  <ng-template pTemplate="header">
+    <h2 class="title-small app-modal-title">
+      {{ statusTarget()?.is_active ? "Vacate bed?" : "Restore allocation?" }}
+    </h2>
+  </ng-template>
+  @if (statusTarget(); as t) {
+    <p class="body-small confirm-copy">
+      @if (t.is_active) {
+        <strong>{{ studentRefLabel(t.student) }}</strong> leaves room
+        {{ t.room_number }}, bed {{ t.bed_number }}, and drops off that hall’s
+        night roll call. The record is kept as history.
+      } @else {
+        <strong>{{ studentRefLabel(t.student) }}</strong> goes back to room
+        {{ t.room_number }}, bed {{ t.bed_number }}, if it is still free.
+      }
+    </p>
+  }
+  <ng-template pTemplate="footer">
+    <div class="app-modal-actions">
+      <app-button
+        variant="outline"
+        [disabled]="statusSaving()"
+        [fullWidth]="true"
+        (buttonClick)="cancelToggle()"
+      >
+        Cancel
+      </app-button>
+      <app-button
+        [variant]="statusTarget()?.is_active ? 'danger' : 'primary'"
+        [disabled]="statusSaving()"
+        [fullWidth]="true"
+        (buttonClick)="confirmToggle()"
+      >
+        {{
+          statusSaving()
+            ? "Saving…"
+            : statusTarget()?.is_active
+              ? "Vacate"
+              : "Restore"
+        }}
+      </app-button>
+    </div>
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,22 @@
+@use "../../../shared/list-page";
+@use "../hostel-shared";
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.search {
+  max-width: 420px;
+}
+
+a.cell-primary {
+  text-decoration: none;
+}
+
+@media (max-width: 768px) {
+  .metrics {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
